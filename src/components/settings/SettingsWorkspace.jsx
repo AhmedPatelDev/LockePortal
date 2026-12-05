@@ -1,0 +1,294 @@
+'use client';
+
+import { useState } from 'react';
+import AdminAppsPanel from './AdminAppsPanel';
+import AdminAuthSystemPanel from './AdminAuthSystemPanel';
+import AdminCaddyPanel from './AdminCaddyPanel';
+import AdminDashboardPanel from './AdminDashboardPanel';
+import {
+  UserAppearancePanel,
+  UserGeneralPanel,
+  UserPageWidgetsPanel,
+} from './UserPanels';
+
+const USER_TABS = [
+  {
+    id: 'general',
+    label: 'General',
+    subtitle: 'Landing page and link opening behavior',
+  },
+  {
+    id: 'appearance',
+    label: 'Appearance',
+    subtitle: 'Accent color, card density, and visibility',
+  },
+  {
+    id: 'page-widgets',
+    label: 'Page Widgets',
+    subtitle: 'User-only Clock, Weather, and Search bar chrome',
+  },
+];
+
+const ADMIN_TABS = [
+  {
+    id: 'apps',
+    label: 'Apps & Services',
+    subtitle: 'Manage Portal apps, Services, health checks, and Caddy routes',
+  },
+  {
+    id: 'dashboard',
+    label: 'Dashboard & Integrations',
+    subtitle: 'Configure System Telemetry, Service Health, and service widgets',
+  },
+  {
+    id: 'caddy',
+    label: 'Caddy',
+    subtitle: 'Single-file Caddyfile editor and Admin API reload pipeline',
+  },
+  {
+    id: 'auth',
+    label: 'Auth & System',
+    subtitle: 'OIDC identity provider, global defaults, and JSON backups',
+  },
+];
+
+export default function SettingsWorkspace({
+  isBootstrap = false,
+  isAdmin = false,
+  initialTab = 'general',
+  initialPrefs = {},
+  callbackUrl = '',
+  initialOidc = {},
+  initialSystem = {},
+  initialApps = [],
+  initialHealth = {},
+  initialWidgets = [],
+  providers = [],
+  initialCaddy = {},
+}) {
+  const allowedTabIds = isBootstrap
+    ? ['auth']
+    : [
+        ...USER_TABS.map((t) => t.id),
+        ...(isAdmin ? ADMIN_TABS.map((t) => t.id) : []),
+      ];
+
+  const startingTab = allowedTabIds.includes(initialTab)
+    ? initialTab
+    : isBootstrap
+      ? 'auth'
+      : 'general';
+
+  const [activeTab, setActiveTab] = useState(startingTab);
+
+  // User preferences state with dirty tracking for the sticky save bar
+  const [savedPrefs, setSavedPrefs] = useState(initialPrefs);
+  const [draftPrefs, setDraftPrefs] = useState(initialPrefs);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [prefsNotice, setPrefsNotice] = useState('');
+  const [prefsError, setPrefsError] = useState('');
+
+  const isUserTab = USER_TABS.some((t) => t.id === activeTab);
+  const hasUnsavedPrefs =
+    isUserTab && JSON.stringify(draftPrefs) !== JSON.stringify(savedPrefs);
+
+  function updateDraftPrefs(patch) {
+    setPrefsNotice('');
+    setPrefsError('');
+    setDraftPrefs((prev) => ({ ...prev, ...patch }));
+  }
+
+  async function handleSavePrefs() {
+    setSavingPrefs(true);
+    setPrefsError('');
+    setPrefsNotice('');
+    try {
+      const res = await fetch('/api/prefs', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(draftPrefs),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPrefsError(data.error || 'Failed to save preferences.');
+        return;
+      }
+      setSavedPrefs(data.preferences);
+      setDraftPrefs(data.preferences);
+      setPrefsNotice('Preferences saved.');
+    } catch {
+      setPrefsError('Network error saving preferences.');
+    } finally {
+      setSavingPrefs(false);
+    }
+  }
+
+  const allTabs = [...USER_TABS, ...ADMIN_TABS];
+  const currentMeta = allTabs.find((t) => t.id === activeTab) || ADMIN_TABS[3];
+
+  return (
+    <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-[1680px] flex-col lg:flex-row">
+      {/* Fixed Left Navigation Sidebar */}
+      <aside className="w-full shrink-0 border-b border-zinc-800/90 bg-zinc-950/60 px-4 py-6 lg:w-64 lg:border-b-0 lg:border-r lg:px-5">
+        {!isBootstrap && (
+          <div className="mb-6">
+            <div className="px-2.5 font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+              USER
+            </div>
+            <nav className="mt-2 flex flex-wrap gap-1 lg:flex-col">
+              {USER_TABS.map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`cursor-pointer rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
+                      active
+                        ? 'bg-zinc-900 text-zinc-100 ring-1 ring-zinc-700/80'
+                        : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+
+        {(isAdmin || isBootstrap) && (
+          <div>
+            <div className="px-2.5 font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+              ADMIN
+            </div>
+            <nav className="mt-2 flex flex-wrap gap-1 lg:flex-col">
+              {(isBootstrap
+                ? ADMIN_TABS.filter((t) => t.id === 'auth')
+                : ADMIN_TABS
+              ).map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`cursor-pointer rounded-xl px-3 py-2 text-left text-xs font-medium transition ${
+                      active
+                        ? 'bg-zinc-900 text-zinc-100 ring-1 ring-zinc-700/80'
+                        : 'text-zinc-400 hover:bg-zinc-900/50 hover:text-zinc-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+      </aside>
+
+      {/* Single-Scroll Right Control Plane Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="sticky top-14 z-20 border-b border-zinc-800/90 bg-zinc-950/90 px-6 py-4 backdrop-blur-md">
+          <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
+            {currentMeta.label}
+          </h1>
+          <p className="mt-0.5 text-xs text-zinc-400">{currentMeta.subtitle}</p>
+        </div>
+
+        <div className="flex-1 px-6 py-6">
+          <div className="max-w-5xl">
+            {prefsError && isUserTab && (
+              <div className="mb-4 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-3 text-xs text-red-200">
+                {prefsError}
+              </div>
+            )}
+            {prefsNotice && isUserTab && (
+              <div className="mb-4 rounded-xl border border-emerald-900/70 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-200">
+                {prefsNotice}
+              </div>
+            )}
+
+            {activeTab === 'general' && (
+              <UserGeneralPanel
+                prefs={draftPrefs}
+                onChange={updateDraftPrefs}
+                isAdmin={isAdmin}
+              />
+            )}
+
+            {activeTab === 'appearance' && (
+              <UserAppearancePanel
+                prefs={draftPrefs}
+                onChange={updateDraftPrefs}
+              />
+            )}
+
+            {activeTab === 'page-widgets' && (
+              <UserPageWidgetsPanel
+                prefs={draftPrefs}
+                onChange={updateDraftPrefs}
+              />
+            )}
+
+            {activeTab === 'apps' && isAdmin && (
+              <AdminAppsPanel
+                initialApps={initialApps}
+                initialHealth={initialHealth}
+              />
+            )}
+
+            {activeTab === 'dashboard' && isAdmin && (
+              <AdminDashboardPanel
+                initialWidgets={initialWidgets}
+                providers={providers}
+              />
+            )}
+
+            {activeTab === 'caddy' && isAdmin && (
+              <AdminCaddyPanel initialCaddy={initialCaddy} />
+            )}
+
+            {activeTab === 'auth' && (isAdmin || isBootstrap) && (
+              <AdminAuthSystemPanel
+                initialOidc={initialOidc}
+                initialSystem={initialSystem}
+                callbackUrl={callbackUrl}
+                isBootstrap={isBootstrap}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Sticky Unsaved Changes Bar for User Preferences */}
+        {hasUnsavedPrefs && (
+          <div className="sticky bottom-0 z-20 border-t border-zinc-800 bg-zinc-900/95 px-6 py-3.5 backdrop-blur-md">
+            <div className="flex max-w-5xl items-center justify-between gap-4">
+              <span className="text-xs font-medium text-amber-300">
+                You have unsaved preference changes.
+              </span>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDraftPrefs(savedPrefs)}
+                  className="cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+                >
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSavePrefs}
+                  disabled={savingPrefs}
+                  className="cursor-pointer rounded-xl bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-60"
+                >
+                  {savingPrefs ? 'Saving...' : 'Save Preferences'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

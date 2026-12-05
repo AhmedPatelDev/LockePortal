@@ -1,0 +1,126 @@
+import { headers } from 'next/headers';
+import Link from 'next/link';
+import LockIcon from '@/components/LockIcon';
+import SettingsWorkspace from '@/components/settings/SettingsWorkspace';
+import TopNav from '@/components/TopNav';
+import {
+  compileCaddyfile,
+  inspectCaddyfile,
+  readBaseCaddyfile,
+} from '@/lib/caddy';
+import {
+  getCaddySettings,
+  getPublicOidcConfig,
+  getSystemSettings,
+  getUserPreferences,
+  listActiveCaddyApps,
+  listApps,
+  listDashboardWidgets,
+} from '@/lib/db';
+import { getAppHealthMap } from '@/lib/health';
+import { getRequestOrigin } from '@/lib/request';
+import { getSession } from '@/lib/session';
+import { listWidgetProviders, redactWidgetForAdmin } from '@/lib/widgets';
+
+export const dynamic = 'force-dynamic';
+
+export default async function SettingsPage({ searchParams }) {
+  const params = await searchParams;
+  const oidcConfig = getPublicOidcConfig();
+  const session = await getSession();
+  const headersList = await headers();
+  const origin = getRequestOrigin(headersList);
+  const callbackUrl = `${origin}/api/auth/callback`;
+
+  const isBootstrap = !oidcConfig.isConfigured;
+
+  if (!isBootstrap && !session) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4 py-12">
+        <section className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900/90 p-8 shadow-2xl">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-red-900/70 bg-red-950/50 text-red-200">
+              <LockIcon className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
+                Authentication Required
+              </h1>
+              <p className="text-sm text-zinc-400">Sign in to access Settings</p>
+            </div>
+          </div>
+
+          <p className="mt-5 text-sm leading-relaxed text-zinc-300">
+            OIDC authentication is already configured. Sign in to manage your preferences or administer LockePortal.
+          </p>
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Link
+              href="/"
+              className="inline-flex flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800/80 px-4 py-2.5 text-sm font-medium text-zinc-100 hover:bg-zinc-800"
+            >
+              Back to Portal
+            </Link>
+            <a
+              href="/api/auth/login"
+              className="inline-flex flex-1 items-center justify-center rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-medium text-zinc-950 hover:bg-zinc-200"
+            >
+              Sign in with OIDC
+            </a>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const isAdmin = Boolean(session?.isAdmin);
+  const initialTab = typeof params?.tab === 'string' ? params.tab : 'general';
+  const initialPrefs = session ? getUserPreferences(session.sub) : {};
+
+  let adminProps = {};
+  if (isAdmin) {
+    const apps = listApps();
+    const health = getAppHealthMap(apps);
+    const widgets = listDashboardWidgets().map((w) => redactWidgetForAdmin(w));
+    const providers = listWidgetProviders();
+    const system = getSystemSettings();
+
+    const caddySettings = getCaddySettings();
+    const baseRead = readBaseCaddyfile(caddySettings.filePath);
+    const activeApps = listActiveCaddyApps();
+
+    adminProps = {
+      initialOidc: oidcConfig,
+      initialSystem: system,
+      initialApps: apps,
+      initialHealth: health,
+      initialWidgets: widgets,
+      providers,
+      initialCaddy: {
+        settings: caddySettings,
+        baseCaddyfile: baseRead.content || '',
+        file: inspectCaddyfile(caddySettings.filePath),
+        activeRoutesCount: activeApps.length,
+        compiledPreview: compileCaddyfile(baseRead.content || '', activeApps),
+      },
+    };
+  } else if (isBootstrap) {
+    adminProps = {
+      initialOidc: oidcConfig,
+    };
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-950">
+      <TopNav session={session} activeTab="settings" />
+      <SettingsWorkspace
+        isBootstrap={isBootstrap}
+        isAdmin={isAdmin}
+        initialTab={isBootstrap ? 'auth' : initialTab}
+        initialPrefs={initialPrefs}
+        callbackUrl={callbackUrl}
+        {...adminProps}
+      />
+    </div>
+  );
+}

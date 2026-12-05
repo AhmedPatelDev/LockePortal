@@ -1,0 +1,22 @@
+services:
+  lockeportal:
+    container_name: lockeportal
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+      # Optional: enable Docker container autocomplete and docker:// health checks
+      # - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Optional: mount your single Caddyfile (ensure ./Caddyfile exists as a file first)
+      # - ./Caddyfile:/etc/caddy/Caddyfile
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Optional: match host docker group GID when mounting /var/run/docker.sock as non-root UID 1001
+    # group_add:
+    #   - "999"
+    environment:
+      - NODE_ENV=production
+      # Optional: set a strong random string so sessions survive even if ./data/.secret is replaced
+      # - APP_SECRET=replace-with-a-long-random-secret
+    restart: unless-stopped

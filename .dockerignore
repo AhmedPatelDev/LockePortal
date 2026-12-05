@@ -1,0 +1,9 @@
+node_modules
+.next
+data
+docs
+.github
+.git
+.gitignore
+.env*
+npm-debug.log*
