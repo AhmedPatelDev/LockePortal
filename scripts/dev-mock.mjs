@@ -96,7 +96,7 @@ function renderMockAuthorizePage(reqUrl) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>LockePortal Mock OIDC</title>
+  <title>Mock Single Sign-On</title>
   <style>
     body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #09090b; color: #f4f4f5; font-family: system-ui, -apple-system, sans-serif; padding: 16px; }
     .card { width: 100%; max-width: 420px; background: #18181b; border: 1px solid #27272a; border-radius: 16px; padding: 28px; box-shadow: 0 24px 48px rgba(0,0,0,0.5); }
@@ -114,7 +114,7 @@ function renderMockAuthorizePage(reqUrl) {
 </head>
 <body>
   <div class="card">
-    <h1>Mock OIDC Identity Provider</h1>
+    <h1>Mock Single Sign-On Provider</h1>
     <p>Choose a local test account to sign in to <code>${escapeHtml(clientId)}</code>.</p>
     <a class="btn primary" href="${escapeHtml(buildLink('admin'))}">
       <div class="title"><span>Sign in as ahmed</span><span class="badge">Admin</span></div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import ParticleBackground from '@/components/ParticleBackground';
 import PrimaryTabs from '@/components/PrimaryTabs';
 import ProfileMenu from '@/components/ProfileMenu';
 import TopUtilityBar from '@/components/TopUtilityBar';
@@ -27,14 +28,21 @@ export default function WorkspaceShell({
     document.title = customTitle || 'Home';
   }, [preferences?.page_title]);
 
-  return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <div className="mx-auto max-w-7xl px-4 pb-14 pt-4 sm:px-6">
-        {/* Minimal top-right profile trigger (zero header bar or app branding) */}
-        <div className="flex items-center justify-end">
-          <ProfileMenu session={session} />
-        </div>
+  useEffect(() => {
+    document.documentElement.dataset.theme = preferences?.theme || 'dark';
+  }, [preferences?.theme]);
 
+  return (
+    <div className="relative min-h-screen bg-zinc-950 text-zinc-100">
+      <ParticleBackground
+        enabled={preferences?.particles_enabled !== false}
+        count={preferences?.particles_count ?? 60}
+        speed={preferences?.particles_speed ?? 0.6}
+        opacity={preferences?.particles_opacity ?? 0.45}
+        links={preferences?.particles_links !== false}
+      />
+
+      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-6">
         {/* Single-row 3-column utility bar: Time (Left) · Search (Center) · Weather (Right) */}
         <TopUtilityBar
           preferences={preferences}
@@ -55,6 +63,9 @@ export default function WorkspaceShell({
 
         <main className="mt-7">{children(preferences)}</main>
       </div>
+
+      {/* Floating bottom-right profile menu */}
+      <ProfileMenu session={session} />
     </div>
   );
 }

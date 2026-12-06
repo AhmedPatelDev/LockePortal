@@ -8,11 +8,9 @@ export async function GET(request) {
   if (response) return response;
 
   const section = request.nextUrl.searchParams.get('section') || undefined;
-  const visible = listApps({ section })
-    .filter((app) => canViewApp(app, session))
-    .map((app) => sanitizeAppForUser(app, session.isAdmin));
-
-  const health = getAppHealthMap(listApps({ section }).filter((app) => canViewApp(app, session)));
+  const rawVisible = listApps({ section }).filter((app) => canViewApp(app, session));
+  const visible = rawVisible.map((app) => sanitizeAppForUser(app, session.isAdmin));
+  const health = session.isAdmin ? getAppHealthMap(rawVisible) : {};
 
   return NextResponse.json({
     apps: visible,

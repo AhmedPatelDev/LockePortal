@@ -207,7 +207,7 @@ export default function AppEditorDrawer({
 
               <div>
                 <label className="block text-xs font-medium text-zinc-300">
-                  Allowed OIDC Groups
+                  Allowed Single Sign-On Groups
                 </label>
                 <input
                   type="text"

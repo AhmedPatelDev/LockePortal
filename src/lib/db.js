@@ -1,6 +1,7 @@
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { decrypt, encrypt, ensureDataDir } from '@/lib/crypto';
+import { VALID_THEME_IDS } from '@/lib/themes';
 
 export const DEFAULT_OIDC_SCOPES = 'openid profile email groups';
 export const DEFAULT_CADDY_ADMIN_URL = 'http://caddy:2019';
@@ -10,10 +11,16 @@ export const DEFAULT_USER_PREFERENCES = {
   page_title: '',
   landing_tab: 'portal',
   open_in_new_tab: true,
+  theme: 'dark',
   theme_accent: 'zinc',
   card_density: 'comfortable',
   show_descriptions: true,
   show_health_dots: true,
+  particles_enabled: true,
+  particles_count: 60,
+  particles_speed: 0.6,
+  particles_opacity: 0.45,
+  particles_links: true,
   clock_enabled: true,
   clock_format: '24h',
   clock_show_seconds: false,
@@ -475,6 +482,13 @@ const VALID_SEARCH_ENGINES = new Set([
   'custom',
 ]);
 
+function clampNumber(val, min, max, fallback, isInt = false) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  const clamped = Math.max(min, Math.min(max, n));
+  return isInt ? Math.round(clamped) : Math.round(clamped * 100) / 100;
+}
+
 export function normalizeUserPreferences(raw = {}) {
   const src = raw && typeof raw === 'object' ? raw : {};
   return {
@@ -489,6 +503,9 @@ export function normalizeUserPreferences(raw = {}) {
       typeof src.open_in_new_tab === 'boolean'
         ? src.open_in_new_tab
         : DEFAULT_USER_PREFERENCES.open_in_new_tab,
+    theme: VALID_THEME_IDS.has(src.theme)
+      ? src.theme
+      : DEFAULT_USER_PREFERENCES.theme,
     theme_accent: VALID_ACCENTS.has(src.theme_accent)
       ? src.theme_accent
       : DEFAULT_USER_PREFERENCES.theme_accent,
@@ -503,6 +520,33 @@ export function normalizeUserPreferences(raw = {}) {
       typeof src.show_health_dots === 'boolean'
         ? src.show_health_dots
         : DEFAULT_USER_PREFERENCES.show_health_dots,
+    particles_enabled:
+      typeof src.particles_enabled === 'boolean'
+        ? src.particles_enabled
+        : DEFAULT_USER_PREFERENCES.particles_enabled,
+    particles_count: clampNumber(
+      src.particles_count,
+      15,
+      140,
+      DEFAULT_USER_PREFERENCES.particles_count,
+      true
+    ),
+    particles_speed: clampNumber(
+      src.particles_speed,
+      0.1,
+      2.0,
+      DEFAULT_USER_PREFERENCES.particles_speed
+    ),
+    particles_opacity: clampNumber(
+      src.particles_opacity,
+      0.1,
+      1.0,
+      DEFAULT_USER_PREFERENCES.particles_opacity
+    ),
+    particles_links:
+      typeof src.particles_links === 'boolean'
+        ? src.particles_links
+        : DEFAULT_USER_PREFERENCES.particles_links,
     clock_enabled:
       typeof src.clock_enabled === 'boolean'
         ? src.clock_enabled

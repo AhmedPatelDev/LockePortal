@@ -29,7 +29,7 @@ export default function PrimaryTabs({
   return (
     <nav
       aria-label="Primary sections"
-      className="mt-5 flex items-center justify-center gap-8 border-b border-zinc-800/80"
+      className="mt-5 flex items-center justify-center gap-8"
     >
       {tabs.map((tab) => {
         const active = activeTab === tab.id;
@@ -37,7 +37,7 @@ export default function PrimaryTabs({
           <Link
             key={tab.id}
             href={tab.href}
-            className={`relative pb-3 text-sm font-medium tracking-tight transition ${
+            className={`relative pb-2.5 text-sm font-medium tracking-tight transition ${
               active
                 ? 'text-zinc-50'
                 : 'text-zinc-500 hover:text-zinc-300'
@@ -46,7 +46,7 @@ export default function PrimaryTabs({
             {tab.label}
             {active && (
               <span
-                className={`absolute inset-x-0 -bottom-px h-0.5 rounded-full ${underlineClass}`}
+                className={`absolute inset-x-0 bottom-0 h-0.5 rounded-full ${underlineClass}`}
               />
             )}
           </Link>

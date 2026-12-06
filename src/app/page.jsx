@@ -15,9 +15,9 @@ export const dynamic = 'force-dynamic';
 
 const ERROR_MESSAGES = {
   oidc_not_configured:
-    'OIDC authentication has not been configured yet. Complete setup in Settings first.',
+    'Single Sign-On has not been configured yet. Complete setup in Settings first.',
   oidc_discovery_failed:
-    'Unable to reach or validate the OIDC provider discovery document.',
+    'Unable to reach or validate the Single Sign-On provider discovery document.',
   invalid_state:
     'Your sign-in session expired or did not match the expected state. Please try again.',
   provider_error:
@@ -49,13 +49,13 @@ export default async function HomePage({ searchParams }) {
               <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
                 Initial Setup Required
               </h1>
-              <p className="text-sm text-zinc-400">OpenID Connect Portal</p>
+              <p className="text-sm text-zinc-400">Single Sign-On Portal</p>
             </div>
           </div>
 
           <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
             <p className="text-sm leading-relaxed text-zinc-300">
-              No OpenID Connect (OIDC) provider has been configured yet. Configure your
+              No Single Sign-On provider has been configured yet. Configure your
               issuer URL, client credentials, and admin group to enable sign-in.
             </p>
           </div>
@@ -65,7 +65,7 @@ export default async function HomePage({ searchParams }) {
               href="/settings"
               className="inline-flex w-full items-center justify-center rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-medium text-zinc-950 transition hover:bg-zinc-200 focus:outline-none focus:ring-2 focus:ring-zinc-400 focus:ring-offset-2 focus:ring-offset-zinc-900"
             >
-              Configure OIDC Provider
+              Configure Single Sign-On
             </Link>
           </div>
         </section>
@@ -85,7 +85,7 @@ export default async function HomePage({ searchParams }) {
               Sign In
             </h1>
             <p className="mt-1.5 text-sm text-zinc-400">
-              Authenticate with your OpenID Connect identity provider
+              Authenticate with your Single Sign-On identity provider
             </p>
           </div>
 
@@ -109,7 +109,7 @@ export default async function HomePage({ searchParams }) {
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 focus:outline-none focus:ring-2 focus:ring-zinc-400 focus:ring-offset-2 focus:ring-offset-zinc-900"
             >
               <LockIcon className="h-4 w-4" />
-              Sign in with OIDC
+              Sign in with Single Sign-On
             </a>
           </div>
         </section>
@@ -130,7 +130,9 @@ export default async function HomePage({ searchParams }) {
   const serviceApps = rawServiceApps.map((app) =>
     sanitizeAppForUser(app, session.isAdmin)
   );
-  const initialHealth = getAppHealthMap([...rawPortalApps, ...rawServiceApps]);
+  const initialHealth = session.isAdmin
+    ? getAppHealthMap([...rawPortalApps, ...rawServiceApps])
+    : {};
   const preferences = getUserPreferences(session.sub);
   const systemSettings = getSystemSettings();
 

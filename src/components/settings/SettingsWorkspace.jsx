@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AdminAppsPanel from './AdminAppsPanel';
 import AdminAuthSystemPanel from './AdminAuthSystemPanel';
 import AdminCaddyPanel from './AdminCaddyPanel';
@@ -20,7 +20,7 @@ const USER_TABS = [
   {
     id: 'appearance',
     label: 'Appearance',
-    subtitle: 'Accent color, card density, and visibility',
+    subtitle: 'Theme, background particles, accent color, and density',
   },
   {
     id: 'page-widgets',
@@ -48,7 +48,7 @@ const ADMIN_TABS = [
   {
     id: 'auth',
     label: 'Auth & System',
-    subtitle: 'OIDC identity provider, global defaults, and JSON backups',
+    subtitle: 'Single Sign-On provider, global defaults, and JSON backups',
   },
 ];
 
@@ -87,6 +87,12 @@ export default function SettingsWorkspace({
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsNotice, setPrefsNotice] = useState('');
   const [prefsError, setPrefsError] = useState('');
+
+  useEffect(() => {
+    if (draftPrefs?.theme) {
+      document.documentElement.dataset.theme = draftPrefs.theme;
+    }
+  }, [draftPrefs?.theme]);
 
   const isUserTab = USER_TABS.some((t) => t.id === activeTab);
   const hasUnsavedPrefs =
@@ -222,6 +228,7 @@ export default function SettingsWorkspace({
               <UserAppearancePanel
                 prefs={draftPrefs}
                 onChange={updateDraftPrefs}
+                isAdmin={isAdmin}
               />
             )}
 
@@ -271,7 +278,11 @@ export default function SettingsWorkspace({
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setDraftPrefs(savedPrefs)}
+                  onClick={() => {
+                    setDraftPrefs(savedPrefs);
+                    document.documentElement.dataset.theme =
+                      savedPrefs?.theme || 'dark';
+                  }}
                   className="cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
                 >
                   Discard

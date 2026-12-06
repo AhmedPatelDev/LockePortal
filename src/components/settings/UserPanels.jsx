@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
+import { THEMES } from '@/lib/themes';
 
 export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
   return (
@@ -11,7 +12,7 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
           Default Landing View
         </h3>
         <p className="mt-1 text-xs text-zinc-400">
-          Choose which tab opens immediately after OIDC sign-in.
+          Choose which tab opens immediately after Single Sign-On sign-in.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -104,7 +105,7 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
   );
 }
 
-export function UserAppearancePanel({ prefs, onChange }) {
+export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
   const accents = [
     { id: 'zinc', label: 'Neutral Zinc', swatch: 'bg-zinc-400' },
     { id: 'emerald', label: 'Emerald', swatch: 'bg-emerald-400' },
@@ -114,8 +115,204 @@ export function UserAppearancePanel({ prefs, onChange }) {
     { id: 'indigo', label: 'Indigo', swatch: 'bg-indigo-400' },
   ];
 
+  const activeTheme = prefs.theme || 'dark';
+  const particlesEnabled = prefs.particles_enabled !== false;
+  const particlesLinks = prefs.particles_links !== false;
+  const particlesCount = prefs.particles_count ?? 60;
+  const particlesSpeed = prefs.particles_speed ?? 0.6;
+  const particlesOpacity = prefs.particles_opacity ?? 0.45;
+
+  const toggleItems = [
+    {
+      key: 'show_descriptions',
+      title: 'Show Card Descriptions',
+      desc: 'Display short descriptions under each card title.',
+    },
+    ...(isAdmin
+      ? [
+          {
+            key: 'show_health_dots',
+            title: 'Show Live Health Dots',
+            desc: 'Render online/offline status indicators on monitored Portal apps.',
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-6">
+      {/* Theme Selector Grid */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <h3 className="text-sm font-semibold text-zinc-100">Theme</h3>
+        <p className="mt-1 text-xs text-zinc-400">
+          Select an application-wide palette. Changes preview live across the workspace.
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {THEMES.map((t) => {
+            const active = activeTheme === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange({ theme: t.id })}
+                className={`group cursor-pointer rounded-xl border p-3.5 text-left transition ${
+                  active
+                    ? 'border-zinc-400 bg-zinc-800/85 ring-1 ring-zinc-400/50'
+                    : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                }`}
+              >
+                {/* Mini Swatch Preview Bar */}
+                <div
+                  className="mb-3 flex h-12 items-center justify-between rounded-lg border px-3"
+                  style={{
+                    backgroundColor: t.swatches.bg,
+                    borderColor: t.swatches.border,
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-5 w-8 rounded border"
+                      style={{
+                        backgroundColor: t.swatches.surface,
+                        borderColor: t.swatches.border,
+                      }}
+                    />
+                    <span
+                      className="h-2 w-10 rounded-full"
+                      style={{ backgroundColor: t.swatches.text, opacity: 0.85 }}
+                    />
+                  </div>
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: t.swatches.accent }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-zinc-100">
+                    {t.name}
+                  </span>
+                  <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                    {t.mode}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-400">
+                  {t.description}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Background Particles */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-100">
+              Background Particles
+            </h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Ambient particle canvas behind the launcher, automatically tinted to match your active theme.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={particlesEnabled}
+            onClick={() => onChange({ particles_enabled: !particlesEnabled })}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border transition ${
+              particlesEnabled
+                ? 'border-emerald-500/60 bg-emerald-600'
+                : 'border-zinc-700 bg-zinc-800'
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                particlesEnabled ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-zinc-300">Density</span>
+              <span className="font-mono text-zinc-400">{particlesCount}</span>
+            </div>
+            <input
+              type="range"
+              min={15}
+              max={140}
+              step={5}
+              value={particlesCount}
+              disabled={!particlesEnabled}
+              onChange={(e) =>
+                onChange({ particles_count: Number(e.target.value) })
+              }
+              className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-zinc-300">Speed</span>
+              <span className="font-mono text-zinc-400">
+                {Number(particlesSpeed).toFixed(1)}x
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.1}
+              max={2.0}
+              step={0.1}
+              value={particlesSpeed}
+              disabled={!particlesEnabled}
+              onChange={(e) =>
+                onChange({ particles_speed: Number(e.target.value) })
+              }
+              className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-zinc-300">Opacity</span>
+              <span className="font-mono text-zinc-400">
+                {Math.round(Number(particlesOpacity) * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.1}
+              max={1.0}
+              step={0.05}
+              value={particlesOpacity}
+              disabled={!particlesEnabled}
+              onChange={(e) =>
+                onChange({ particles_opacity: Number(e.target.value) })
+              }
+              className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
+            />
+          </div>
+        </div>
+
+        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+          <input
+            type="checkbox"
+            checked={particlesLinks}
+            disabled={!particlesEnabled}
+            onChange={(e) => onChange({ particles_links: e.target.checked })}
+            className="h-3.5 w-3.5 accent-zinc-200 disabled:opacity-40"
+          />
+          Draw connecting link lines between nearby particles
+        </label>
+      </div>
+
+      {/* Accent Color */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <h3 className="text-sm font-semibold text-zinc-100">Accent Color</h3>
         <p className="mt-1 text-xs text-zinc-400">
@@ -146,6 +343,7 @@ export function UserAppearancePanel({ prefs, onChange }) {
         </div>
       </div>
 
+      {/* Card Density */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <h3 className="text-sm font-semibold text-zinc-100">Card Density</h3>
         <div className="mt-4 grid grid-cols-2 gap-3">
@@ -180,19 +378,9 @@ export function UserAppearancePanel({ prefs, onChange }) {
         </div>
       </div>
 
+      {/* Card Visibility Toggles */}
       <div className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/70">
-        {[
-          {
-            key: 'show_descriptions',
-            title: 'Show Card Descriptions',
-            desc: 'Display short descriptions under each card title.',
-          },
-          {
-            key: 'show_health_dots',
-            title: 'Show Live Health Dots',
-            desc: 'Render online/offline status indicators on monitored Portal apps.',
-          },
-        ].map((item) => (
+        {toggleItems.map((item) => (
           <div
             key={item.key}
             className="flex items-center justify-between gap-4 p-6"

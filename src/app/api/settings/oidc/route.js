@@ -53,7 +53,7 @@ export async function POST(request) {
 
   if (!issuerUrl) {
     return NextResponse.json(
-      { error: 'OIDC Issuer URL is required.' },
+      { error: 'Single Sign-On Issuer URL is required.' },
       { status: 400 }
     );
   }
@@ -63,14 +63,14 @@ export async function POST(request) {
     parsedIssuer = new URL(issuerUrl);
   } catch {
     return NextResponse.json(
-      { error: 'OIDC Issuer URL must be a valid URL.' },
+      { error: 'Single Sign-On Issuer URL must be a valid URL.' },
       { status: 400 }
     );
   }
 
   if (parsedIssuer.protocol !== 'http:' && parsedIssuer.protocol !== 'https:') {
     return NextResponse.json(
-      { error: 'OIDC Issuer URL must start with http:// or https://.' },
+      { error: 'Single Sign-On Issuer URL must start with http:// or https://.' },
       { status: 400 }
     );
   }

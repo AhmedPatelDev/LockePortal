@@ -51,7 +51,7 @@ export default async function SettingsPage({ searchParams }) {
           </div>
 
           <p className="mt-5 text-sm leading-relaxed text-zinc-300">
-            OIDC authentication is already configured. Sign in to manage your preferences or administer the portal.
+            Single Sign-On is already configured. Sign in to manage your preferences or administer the portal.
           </p>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -65,7 +65,7 @@ export default async function SettingsPage({ searchParams }) {
               href="/api/auth/login"
               className="inline-flex flex-1 items-center justify-center rounded-xl bg-zinc-100 px-4 py-2.5 text-sm font-medium text-zinc-950 hover:bg-zinc-200"
             >
-              Sign in with OIDC
+              Sign in with Single Sign-On
             </a>
           </div>
         </section>
@@ -112,14 +112,13 @@ export default async function SettingsPage({ searchParams }) {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <div className="mx-auto flex h-12 max-w-[1680px] items-center justify-between border-b border-zinc-800/80 px-4 sm:px-6">
+      <div className="mx-auto flex h-12 max-w-[1680px] items-center border-b border-zinc-800/80 px-4 sm:px-6">
         <Link
           href="/"
           className="text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
         >
           ← Back
         </Link>
-        {session && <ProfileMenu session={session} />}
       </div>
       <SettingsWorkspace
         isBootstrap={isBootstrap}
@@ -129,6 +128,7 @@ export default async function SettingsPage({ searchParams }) {
         callbackUrl={callbackUrl}
         {...adminProps}
       />
+      {session && <ProfileMenu session={session} />}
     </div>
   );
 }

@@ -31,8 +31,9 @@ export default function PortalView({
   const [query, setQuery] = useState('');
   const [healthMap, setHealthMap] = useState(initialHealth);
 
-  // Poll live health status every 15s while tab is visible
+  // Poll live health status every 15s for admins only
   useEffect(() => {
+    if (!isAdmin) return;
     let active = true;
     const poll = async () => {
       if (document.visibilityState === 'hidden') return;
@@ -52,7 +53,7 @@ export default function PortalView({
       active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [isAdmin]);
 
   const activeApps = subSection === 'services' && isAdmin ? serviceApps : portalApps;
 
@@ -219,10 +220,10 @@ export default function PortalView({
 
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-2">
-                                <h3 className="truncate text-sm font-medium text-zinc-100 group-hover:text-white">
+                                <h3 className="truncate text-sm font-medium text-zinc-100 group-hover:text-zinc-50">
                                   {app.name}
                                 </h3>
-                                {showHealthDots && hasHealthCheck && (
+                                {isAdmin && showHealthDots && hasHealthCheck && (
                                   <span
                                     title={
                                       status === 'online' &&

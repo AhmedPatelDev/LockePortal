@@ -125,7 +125,9 @@ export default function AdminAuthSystemPanel({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setOidcError(data.error || `Failed to save OIDC (${res.status}).`);
+        setOidcError(
+          data.error || `Failed to save Single Sign-On (${res.status}).`
+        );
         return;
       }
       if (data.config) {
@@ -135,7 +137,7 @@ export default function AdminAuthSystemPanel({
       setClearClientSecret(false);
       setOidcSaved(true);
     } catch {
-      setOidcError('Network error saving OIDC settings.');
+      setOidcError('Network error saving Single Sign-On settings.');
     } finally {
       setSavingOidc(false);
     }
@@ -218,10 +220,10 @@ export default function AdminAuthSystemPanel({
 
   return (
     <div className="space-y-6">
-      {/* OIDC Configuration */}
+      {/* Single Sign-On Configuration */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <h3 className="text-sm font-semibold text-zinc-100">
-          OIDC Identity Provider
+          Single Sign-On Configuration
         </h3>
         <p className="mt-1 text-xs text-zinc-400">
           Authorization Code Flow with PKCE via OpenID Connect discovery.
@@ -252,14 +254,14 @@ export default function AdminAuthSystemPanel({
         )}
         {oidcSaved && (
           <div className="mt-4 rounded-xl border border-emerald-900/70 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-200">
-            <p className="font-medium">OIDC configuration saved.</p>
+            <p className="font-medium">Single Sign-On configuration saved.</p>
             <div className="mt-2 flex gap-4">
               <Link href="/" className="underline underline-offset-4">
                 Return to Portal
               </Link>
               {isBootstrap && (
-                <a href="/api/auth/login" className="font-semibold text-white underline underline-offset-4">
-                  Sign in with OIDC now
+                <a href="/api/auth/login" className="font-semibold text-zinc-50 underline underline-offset-4">
+                  Sign in with Single Sign-On now
                 </a>
               )}
             </div>
@@ -270,7 +272,7 @@ export default function AdminAuthSystemPanel({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-zinc-300">
-                OIDC Issuer URL <span className="text-red-400">*</span>
+                Single Sign-On Issuer URL <span className="text-red-400">*</span>
               </label>
               <input
                 type="url"
@@ -359,7 +361,7 @@ export default function AdminAuthSystemPanel({
             </div>
             <div>
               <label className="block text-xs font-medium text-zinc-300">
-                OIDC Scopes
+                Single Sign-On Scopes
               </label>
               <input
                 type="text"
@@ -376,7 +378,7 @@ export default function AdminAuthSystemPanel({
             disabled={savingOidc}
             className="cursor-pointer rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-60"
           >
-            {savingOidc ? 'Saving...' : 'Save OIDC Settings'}
+            {savingOidc ? 'Saving...' : 'Save Single Sign-On Settings'}
           </button>
         </form>
       </div>
