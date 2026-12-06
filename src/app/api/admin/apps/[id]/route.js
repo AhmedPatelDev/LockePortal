@@ -64,9 +64,13 @@ export async function PATCH(request, { params }) {
 
   const caddySettings = getCaddySettings();
   const hadRoute =
-    existing.caddy_enabled && existing.caddy_config.trim().length > 0;
+    existing.enabled &&
+    existing.caddy_enabled &&
+    existing.caddy_config.trim().length > 0;
   const hasRoute =
-    updated.caddy_enabled && updated.caddy_config.trim().length > 0;
+    updated.enabled &&
+    updated.caddy_enabled &&
+    updated.caddy_config.trim().length > 0;
 
   if (caddySettings.enabled && (hadRoute || hasRoute)) {
     caddyResult = await syncCaddyFromDb();
@@ -100,6 +104,7 @@ export async function DELETE(_request, { params }) {
   const caddySettings = getCaddySettings();
   if (
     caddySettings.enabled &&
+    deleted.enabled &&
     deleted.caddy_enabled &&
     deleted.caddy_config.trim().length > 0
   ) {

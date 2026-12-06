@@ -8,7 +8,9 @@ export async function GET(request) {
   if (response) return response;
 
   const section = request.nextUrl.searchParams.get('section') || undefined;
-  const rawVisible = listApps({ section }).filter((app) => canViewApp(app, session));
+  const rawVisible = listApps({ section, onlyEnabled: true }).filter((app) =>
+    canViewApp(app, session)
+  );
   const visible = rawVisible.map((app) => sanitizeAppForUser(app, session.isAdmin));
   const health = session.isAdmin ? getAppHealthMap(rawVisible) : {};
 

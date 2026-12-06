@@ -542,12 +542,25 @@ export default function AdminDockerPanel({ initialDocker }) {
                   return (
                     <tr key={app.id} className="hover:bg-zinc-900/60">
                       <td className="px-4 py-2.5">
-                        <span className="font-medium text-zinc-100">
-                          {app.name}
-                        </span>
-                        <span className="ml-2 font-mono text-[10px] text-zinc-500">
-                          {app.section}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-medium text-zinc-100">
+                            {app.name}
+                          </span>
+                          <span className="font-mono text-[10px] text-zinc-500">
+                            {app.section}
+                          </span>
+                          {app.enabled === false && (
+                            <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                              App disabled
+                            </span>
+                          )}
+                          {app.enabled !== false &&
+                            app.healthCheckEnabled === false && (
+                              <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                                Check paused
+                              </span>
+                            )}
+                        </div>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-zinc-300">
                         {app.target}

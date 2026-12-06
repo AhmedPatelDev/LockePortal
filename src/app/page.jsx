@@ -117,11 +117,11 @@ export default async function HomePage({ searchParams }) {
     );
   }
 
-  const rawPortalApps = listApps({ section: 'portal' }).filter((app) =>
-    canViewApp(app, session)
+  const rawPortalApps = listApps({ section: 'portal', onlyEnabled: true }).filter(
+    (app) => canViewApp(app, session)
   );
   const rawServiceApps = session.isAdmin
-    ? listApps({ section: 'services' })
+    ? listApps({ section: 'services', onlyEnabled: true })
     : [];
 
   const portalApps = rawPortalApps.map((app) =>

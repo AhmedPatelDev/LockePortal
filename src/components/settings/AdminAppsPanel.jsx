@@ -14,6 +14,7 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
   const [sectionFilter, setSectionFilter] = useState('all');
   const [drawerApp, setDrawerApp] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [togglingKey, setTogglingKey] = useState('');
   const [banner, setBanner] = useState('');
 
   useEffect(() => {
@@ -34,6 +35,32 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
       const data = await res.json();
       setApps(data.apps || []);
       setHealth(data.health || {});
+    }
+  }
+
+  async function handleToggleField(app, field, nextValue) {
+    const key = `${app.id}:${field}`;
+    setTogglingKey(key);
+    setBanner('');
+    try {
+      const res = await fetch(`/api/admin/apps/${app.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [field]: nextValue }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBanner(
+          data.error ||
+            `Failed to update "${app.name}" (${res.status}).`
+        );
+        return;
+      }
+      await refreshApps();
+    } catch {
+      setBanner(`Network error while updating "${app.name}".`);
+    } finally {
+      setTogglingKey('');
     }
   }
 
@@ -122,6 +149,7 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-zinc-800 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+              <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">App / Service</th>
               <th className="px-4 py-3">Section</th>
               <th className="px-4 py-3">Category</th>
@@ -135,7 +163,7 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
             {filtered.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-4 py-10 text-center text-xs text-zinc-500"
                 >
                   No apps or services found. Click &quot;+ Add App / Service&quot; to create one.
@@ -143,6 +171,8 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
               </tr>
             ) : (
               filtered.map((app) => {
+                const isEnabled = app.enabled !== false;
+                const isHealthEnabled = app.health_check_enabled !== false;
                 const h = health[app.id];
                 const hasCheck = Boolean(
                   app.health_check_url && app.health_check_url.trim()
@@ -158,14 +188,52 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                       setDrawerApp(app);
                       setDrawerOpen(true);
                     }}
-                    className="cursor-pointer transition hover:bg-zinc-800/40"
+                    className={`cursor-pointer transition hover:bg-zinc-800/40 ${
+                      isEnabled ? '' : 'opacity-60'
+                    }`}
                   >
+                    <td
+                      className="px-4 py-3"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-label={`Toggle ${app.name} enabled`}
+                        aria-checked={isEnabled}
+                        disabled={togglingKey === `${app.id}:enabled`}
+                        onClick={() =>
+                          handleToggleField(app, 'enabled', !isEnabled)
+                        }
+                        title={
+                          isEnabled
+                            ? 'Disable app/service (preserves saved fields)'
+                            : 'Enable app/service'
+                        }
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border transition disabled:opacity-50 ${
+                          isEnabled
+                            ? 'border-emerald-500/60 bg-emerald-600'
+                            : 'border-zinc-700 bg-zinc-800'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                            isEnabled ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <AppIcon icon={app.icon} name={app.name} size="sm" />
                         <div className="min-w-0">
-                          <div className="font-medium text-zinc-100">
-                            {app.name}
+                          <div className="flex items-center gap-2 font-medium text-zinc-100">
+                            <span>{app.name}</span>
+                            {!isEnabled && (
+                              <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                                Disabled
+                              </span>
+                            )}
                           </div>
                           {app.allowed_groups?.length > 0 && (
                             <div className="font-mono text-[11px] text-zinc-500">
@@ -184,33 +252,82 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                     <td className="max-w-xs truncate px-4 py-3 font-mono text-xs text-zinc-400">
                       {app.url}
                     </td>
-                    <td className="px-4 py-3">
+                    <td
+                      className="px-4 py-3"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {!hasCheck ? (
                         <span className="font-mono text-[11px] text-zinc-600">
                           Off
                         </span>
-                      ) : h?.status === 'online' ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/70 bg-emerald-950/60 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
-                          Online
-                        </span>
-                      ) : h?.status === 'offline' ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-red-900/70 bg-red-950/60 px-2 py-0.5 font-mono text-[11px] text-red-300">
-                          Offline
-                        </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-                          Configured
-                        </span>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-label={`Toggle ${app.name} health check`}
+                            aria-checked={isHealthEnabled}
+                            disabled={
+                              togglingKey === `${app.id}:health_check_enabled`
+                            }
+                            onClick={() =>
+                              handleToggleField(
+                                app,
+                                'health_check_enabled',
+                                !isHealthEnabled
+                              )
+                            }
+                            title={
+                              isHealthEnabled
+                                ? 'Turn off health check (keeps target URL)'
+                                : 'Turn on health check'
+                            }
+                            className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer rounded-full border transition disabled:opacity-50 ${
+                              isHealthEnabled
+                                ? 'border-emerald-500/60 bg-emerald-600'
+                                : 'border-zinc-700 bg-zinc-800'
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-3 w-3 transform rounded-full bg-white transition ${
+                                isHealthEnabled
+                                  ? 'translate-x-3'
+                                  : 'translate-x-0'
+                              }`}
+                            />
+                          </button>
+                          {!isEnabled || !isHealthEnabled ? (
+                            <span className="rounded-md border border-zinc-700 bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                              Paused
+                            </span>
+                          ) : h?.status === 'online' ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/70 bg-emerald-950/60 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
+                              Online
+                            </span>
+                          ) : h?.status === 'offline' ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-md border border-red-900/70 bg-red-950/60 px-2 py-0.5 font-mono text-[11px] text-red-300">
+                              Offline
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                              Configured
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      {hasCaddy ? (
-                        <span className="rounded-md border border-sky-900/70 bg-sky-950/60 px-2 py-0.5 font-mono text-[11px] text-sky-300">
-                          Active
-                        </span>
-                      ) : (
+                      {!hasCaddy ? (
                         <span className="font-mono text-[11px] text-zinc-600">
                           Off
+                        </span>
+                      ) : !isEnabled ? (
+                        <span className="rounded-md border border-zinc-700 bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                          Paused
+                        </span>
+                      ) : (
+                        <span className="rounded-md border border-sky-900/70 bg-sky-950/60 px-2 py-0.5 font-mono text-[11px] text-sky-300">
+                          Active
                         </span>
                       )}
                     </td>

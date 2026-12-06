@@ -56,6 +56,7 @@ export async function POST(request) {
   const caddySettings = getCaddySettings();
   if (
     caddySettings.enabled &&
+    app.enabled &&
     app.caddy_enabled &&
     app.caddy_config.trim().length > 0
   ) {

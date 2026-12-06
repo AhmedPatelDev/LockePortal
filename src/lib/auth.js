@@ -38,6 +38,7 @@ export async function requireAdmin() {
  */
 export function canViewApp(app, session) {
   if (!session) return false;
+  if (app?.enabled === false) return false;
   if (session.isAdmin) return true;
   if (app?.section === 'services') return false;
   const allowed = Array.isArray(app?.allowed_groups) ? app.allowed_groups : [];
@@ -60,6 +61,11 @@ export function sanitizeAppForUser(app, isAdmin) {
     section: app.section,
     category: app.category,
     sort_order: app.sort_order,
-    has_health_check: Boolean(app.health_check_url && app.health_check_url.trim()),
+    has_health_check: Boolean(
+      app.enabled !== false &&
+        app.health_check_enabled !== false &&
+        app.health_check_url &&
+        app.health_check_url.trim()
+    ),
   };
 }

@@ -15,6 +15,8 @@ function listDockerApps() {
       id: app.id,
       name: app.name,
       section: app.section,
+      enabled: app.enabled !== false,
+      healthCheckEnabled: app.health_check_enabled !== false,
       target: app.health_check_url.trim(),
       containerName: app.health_check_url
         .trim()

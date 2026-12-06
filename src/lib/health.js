@@ -148,14 +148,22 @@ async function checkApp(app) {
   return promise;
 }
 
+export function isHealthCheckActive(app) {
+  return Boolean(
+    app &&
+      app.enabled !== false &&
+      app.health_check_enabled !== false &&
+      typeof app.health_check_url === 'string' &&
+      app.health_check_url.trim().length > 0
+  );
+}
+
 export async function triggerHealthPoll() {
   const store = getStore();
   if (store.pollPromise) return store.pollPromise;
 
   store.pollPromise = (async () => {
-    const apps = listApps().filter(
-      (app) => app.health_check_url && app.health_check_url.trim().length > 0
-    );
+    const apps = listApps().filter(isHealthCheckActive);
     const activeIds = new Set(apps.map((a) => a.id));
     for (const id of [...store.cache.keys()]) {
       if (!activeIds.has(id)) {
@@ -194,8 +202,8 @@ export function getAppHealthMap(apps) {
   const list = Array.isArray(apps) ? apps : listApps();
 
   const needsImmediate = list.some((app) => {
-    const target = (app.health_check_url || '').trim();
-    if (!target) return false;
+    if (!isHealthCheckActive(app)) return false;
+    const target = app.health_check_url.trim();
     const entry = store.cache.get(app.id);
     return !entry || entry.target !== target;
   });
@@ -205,20 +213,21 @@ export function getAppHealthMap(apps) {
 
   const out = {};
   for (const app of list) {
-    const target = (app.health_check_url || '').trim();
-    if (!target) {
+    if (!isHealthCheckActive(app)) {
       out[app.id] = { status: 'unknown', latency: null, detail: '' };
       continue;
     }
+    const target = app.health_check_url.trim();
     const entry = store.cache.get(app.id);
-    out[app.id] = entry
-      ? {
-          status: entry.status,
-          latency: entry.latency,
-          detail: entry.detail,
-          checkedAt: entry.checkedAt,
-        }
-      : { status: 'unknown', latency: null, detail: 'Pending' };
+    out[app.id] =
+      entry && entry.target === target
+        ? {
+            status: entry.status,
+            latency: entry.latency,
+            detail: entry.detail,
+            checkedAt: entry.checkedAt,
+          }
+        : { status: 'unknown', latency: null, detail: 'Pending' };
   }
   return out;
 }
@@ -228,9 +237,8 @@ export function getAppHealthMap(apps) {
  */
 export async function getHealthSummary(apps) {
   const list = Array.isArray(apps) ? apps : listApps();
-  const monitored = list.filter(
-    (app) => app.health_check_url && app.health_check_url.trim().length > 0
-  );
+  const enabledApps = list.filter((app) => app.enabled !== false);
+  const monitored = enabledApps.filter(isHealthCheckActive);
 
   // Ensure initial poll completes if any monitored app has never been checked yet
   const store = getStore();
@@ -264,7 +272,7 @@ export async function getHealthSummary(apps) {
   }
 
   return {
-    total: list.length,
+    total: enabledApps.length,
     monitored: monitored.length,
     online,
     offline,

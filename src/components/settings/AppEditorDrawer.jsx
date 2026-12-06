@@ -21,8 +21,14 @@ export default function AppEditorDrawer({
   const [allowedGroupsText, setAllowedGroupsText] = useState(
     Array.isArray(app?.allowed_groups) ? app.allowed_groups.join(', ') : ''
   );
+  const [enabled, setEnabled] = useState(
+    app ? app.enabled !== false : true
+  );
   const [healthCheckUrl, setHealthCheckUrl] = useState(
     app?.health_check_url || ''
+  );
+  const [healthCheckEnabled, setHealthCheckEnabled] = useState(
+    app ? app.health_check_enabled !== false : true
   );
   const [caddyEnabled, setCaddyEnabled] = useState(Boolean(app?.caddy_enabled));
   const [caddyConfig, setCaddyConfig] = useState(app?.caddy_config || '');
@@ -91,7 +97,9 @@ export default function AppEditorDrawer({
       section,
       category,
       allowed_groups: allowedGroupsText,
+      enabled,
       health_check_url: healthCheckUrl,
+      health_check_enabled: healthCheckEnabled,
       caddy_enabled: caddyEnabled,
       caddy_config: caddyConfig,
     };
@@ -157,9 +165,41 @@ export default function AppEditorDrawer({
 
           {/* Section 1: Identity & Access */}
           <div className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              1. Identity &amp; Access
-            </h3>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  1. Identity &amp; Access
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  {enabled
+                    ? 'Visible in Portal/Services with active health checks and Caddy routes.'
+                    : 'Disabled: hidden from Portal/Services with health checks & Caddy routes paused (settings preserved).'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] font-medium text-zinc-400">
+                  {enabled ? 'Enabled' : 'Disabled'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Enable App or Service"
+                  aria-checked={enabled}
+                  onClick={() => setEnabled((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border transition ${
+                    enabled
+                      ? 'border-emerald-500/60 bg-emerald-600'
+                      : 'border-zinc-700 bg-zinc-800'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                      enabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -278,9 +318,41 @@ export default function AppEditorDrawer({
 
           {/* Section 2: Target & Health Check */}
           <div className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              2. Target &amp; Health Check
-            </h3>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                  2. Target &amp; Health Check
+                </h3>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  {healthCheckEnabled
+                    ? 'Health polling runs automatically when a target is set.'
+                    : 'Health check paused (saved target is preserved).'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] font-medium text-zinc-400">
+                  {healthCheckEnabled ? 'Health Check On' : 'Health Check Off'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Enable Health Check"
+                  aria-checked={healthCheckEnabled}
+                  onClick={() => setHealthCheckEnabled((prev) => !prev)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border transition ${
+                    healthCheckEnabled
+                      ? 'border-emerald-500/60 bg-emerald-600'
+                      : 'border-zinc-700 bg-zinc-800'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
+                      healthCheckEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
 
             <div>
               <label className="block text-xs font-medium text-zinc-300">
@@ -333,7 +405,9 @@ export default function AppEditorDrawer({
                 }}
                 onKeyDown={handleHealthKeyDown}
                 placeholder="http://192.168.1.10:8096 or docker://jellyfin"
-                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
+                className={`mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs placeholder-zinc-600 focus:border-zinc-600 focus:outline-none ${
+                  healthCheckEnabled ? 'text-zinc-100' : 'text-zinc-500'
+                }`}
               />
 
               {showDockerDropdown && matchingContainers.length > 0 && (

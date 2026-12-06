@@ -17,10 +17,10 @@ export default async function ServicesPage() {
     redirect('/');
   }
 
-  const rawPortalApps = listApps({ section: 'portal' }).filter((app) =>
-    canViewApp(app, session)
+  const rawPortalApps = listApps({ section: 'portal', onlyEnabled: true }).filter(
+    (app) => canViewApp(app, session)
   );
-  const rawServiceApps = listApps({ section: 'services' });
+  const rawServiceApps = listApps({ section: 'services', onlyEnabled: true });
 
   const portalApps = rawPortalApps.map((app) =>
     sanitizeAppForUser(app, session.isAdmin)

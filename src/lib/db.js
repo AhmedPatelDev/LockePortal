@@ -123,6 +123,8 @@ export function getDb() {
       sort_order INTEGER NOT NULL DEFAULT 0,
       allowed_groups_json TEXT NOT NULL DEFAULT '[]',
       health_check_url TEXT DEFAULT '',
+      health_check_enabled INTEGER NOT NULL DEFAULT 1,
+      enabled INTEGER NOT NULL DEFAULT 1,
       caddy_enabled INTEGER NOT NULL DEFAULT 0,
       caddy_config TEXT NOT NULL DEFAULT '',
       created_at TEXT,
@@ -161,6 +163,17 @@ export function getDb() {
   const userCols = db.prepare('PRAGMA table_info(users)').all();
   if (!userCols.some((c) => c.name === 'preferences_json')) {
     db.exec("ALTER TABLE users ADD COLUMN preferences_json TEXT NOT NULL DEFAULT '{}';");
+  }
+
+  // Idempotent migrations for apps.enabled and apps.health_check_enabled
+  const appCols = db.prepare('PRAGMA table_info(apps)').all();
+  if (!appCols.some((c) => c.name === 'enabled')) {
+    db.exec('ALTER TABLE apps ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!appCols.some((c) => c.name === 'health_check_enabled')) {
+    db.exec(
+      'ALTER TABLE apps ADD COLUMN health_check_enabled INTEGER NOT NULL DEFAULT 1;'
+    );
   }
 
   // Seed built-in dashboard widgets once if absent
@@ -758,6 +771,14 @@ function formatAppRow(row) {
       ? parsedGroups.map((g) => String(g).trim()).filter(Boolean)
       : [],
     health_check_url: row.health_check_url || '',
+    health_check_enabled:
+      row.health_check_enabled === undefined || row.health_check_enabled === null
+        ? true
+        : row.health_check_enabled === 1 || row.health_check_enabled === true,
+    enabled:
+      row.enabled === undefined || row.enabled === null
+        ? true
+        : row.enabled === 1 || row.enabled === true,
     caddy_enabled: row.caddy_enabled === 1 || row.caddy_enabled === true,
     caddy_config: row.caddy_config || '',
     created_at: row.created_at || null,
@@ -784,18 +805,19 @@ export function normalizeAllowedGroups(input) {
   return [];
 }
 
-export function listApps({ section } = {}) {
+export function listApps({ section, onlyEnabled = false } = {}) {
   const db = getDb();
+  const enabledClause = onlyEnabled ? 'enabled = 1' : '';
   if (section === 'portal' || section === 'services') {
+    const where = enabledClause ? `section = ? AND ${enabledClause}` : 'section = ?';
     return db
-      .prepare(
-        'SELECT * FROM apps WHERE section = ? ORDER BY sort_order ASC, id ASC'
-      )
+      .prepare(`SELECT * FROM apps WHERE ${where} ORDER BY sort_order ASC, id ASC`)
       .all(section)
       .map(formatAppRow);
   }
+  const where = enabledClause ? `WHERE ${enabledClause}` : '';
   return db
-    .prepare('SELECT * FROM apps ORDER BY sort_order ASC, id ASC')
+    .prepare(`SELECT * FROM apps ${where} ORDER BY sort_order ASC, id ASC`)
     .all()
     .map(formatAppRow);
 }
@@ -810,7 +832,7 @@ export function listActiveCaddyApps() {
   const db = getDb();
   return db
     .prepare(
-      "SELECT * FROM apps WHERE caddy_enabled = 1 AND TRIM(caddy_config) != '' ORDER BY sort_order ASC, id ASC"
+      "SELECT * FROM apps WHERE enabled = 1 AND caddy_enabled = 1 AND TRIM(caddy_config) != '' ORDER BY sort_order ASC, id ASC"
     )
     .all()
     .map(formatAppRow);
@@ -828,14 +850,19 @@ export function createApp(input = {}) {
     input.sort_order !== undefined && Number.isFinite(Number(input.sort_order))
       ? Number(input.sort_order)
       : (maxRow?.max_order ?? -1) + 1;
+  const enabled = input.enabled === false || input.enabled === 0 ? 0 : 1;
+  const healthCheckEnabled =
+    input.health_check_enabled === false || input.health_check_enabled === 0
+      ? 0
+      : 1;
 
   const info = db
     .prepare(
       `INSERT INTO apps (
         name, description, url, icon, section, category, sort_order,
-        allowed_groups_json, health_check_url, caddy_enabled, caddy_config,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        allowed_groups_json, health_check_url, health_check_enabled, enabled,
+        caddy_enabled, caddy_config, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       String(input.name || '').trim(),
@@ -847,6 +874,8 @@ export function createApp(input = {}) {
       sortOrder,
       JSON.stringify(allowedGroups),
       String(input.health_check_url || '').trim(),
+      healthCheckEnabled,
+      enabled,
       input.caddy_enabled ? 1 : 0,
       String(input.caddy_config || '').replace(/\r\n/g, '\n'),
       now,
@@ -891,6 +920,12 @@ export function updateApp(id, patch = {}) {
       patch.health_check_url !== undefined
         ? String(patch.health_check_url).trim()
         : existing.health_check_url,
+    health_check_enabled:
+      patch.health_check_enabled !== undefined
+        ? Boolean(patch.health_check_enabled)
+        : existing.health_check_enabled,
+    enabled:
+      patch.enabled !== undefined ? Boolean(patch.enabled) : existing.enabled,
     caddy_enabled:
       patch.caddy_enabled !== undefined
         ? Boolean(patch.caddy_enabled)
@@ -907,7 +942,8 @@ export function updateApp(id, patch = {}) {
     `UPDATE apps SET
       name = ?, description = ?, url = ?, icon = ?, section = ?, category = ?,
       sort_order = ?, allowed_groups_json = ?, health_check_url = ?,
-      caddy_enabled = ?, caddy_config = ?, updated_at = ?
+      health_check_enabled = ?, enabled = ?, caddy_enabled = ?, caddy_config = ?,
+      updated_at = ?
      WHERE id = ?`
   ).run(
     next.name,
@@ -919,6 +955,8 @@ export function updateApp(id, patch = {}) {
     next.sort_order,
     JSON.stringify(next.allowed_groups),
     next.health_check_url,
+    next.health_check_enabled ? 1 : 0,
+    next.enabled ? 1 : 0,
     next.caddy_enabled ? 1 : 0,
     next.caddy_config,
     now,
@@ -1132,6 +1170,8 @@ export function exportBackupData() {
     sort_order: app.sort_order,
     allowed_groups: app.allowed_groups,
     health_check_url: app.health_check_url,
+    health_check_enabled: app.health_check_enabled,
+    enabled: app.enabled,
     caddy_enabled: app.caddy_enabled,
     caddy_config: app.caddy_config,
   }));
@@ -1192,9 +1232,9 @@ export function importBackupData(payload) {
     const insertApp = db.prepare(
       `INSERT INTO apps (
         name, description, url, icon, section, category, sort_order,
-        allowed_groups_json, health_check_url, caddy_enabled, caddy_config,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        allowed_groups_json, health_check_url, health_check_enabled, enabled,
+        caddy_enabled, caddy_config, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const now = new Date().toISOString();
     payload.apps.forEach((app, idx) => {
@@ -1211,6 +1251,8 @@ export function importBackupData(payload) {
         Number.isFinite(Number(app.sort_order)) ? Number(app.sort_order) : idx,
         JSON.stringify(normalizeAllowedGroups(app.allowed_groups)),
         String(app.health_check_url || '').trim(),
+        app.health_check_enabled === false || app.health_check_enabled === 0 ? 0 : 1,
+        app.enabled === false || app.enabled === 0 ? 0 : 1,
         app.caddy_enabled ? 1 : 0,
         String(app.caddy_config || '').replace(/\r\n/g, '\n'),
         now,

@@ -214,10 +214,13 @@ export default function PortalView({
                         const health = healthMap[app.id];
                         const status = health?.status || 'unknown';
                         const hasHealthCheck =
-                          app.has_health_check ||
-                          Boolean(
-                            app.health_check_url && app.health_check_url.trim()
-                          );
+                          app.enabled !== false &&
+                          (app.has_health_check ||
+                            (app.health_check_enabled !== false &&
+                              Boolean(
+                                app.health_check_url &&
+                                  app.health_check_url.trim()
+                              )));
 
                         const isHealthIssue =
                           status === 'offline' ||
