@@ -5,6 +5,7 @@ import ParticleBackground from '@/components/ParticleBackground';
 import PrimaryTabs from '@/components/PrimaryTabs';
 import ProfileMenu from '@/components/ProfileMenu';
 import TopUtilityBar from '@/components/TopUtilityBar';
+import { getContainerWidthClass } from '@/lib/layout';
 
 export default function WorkspaceShell({
   session,
@@ -32,6 +33,8 @@ export default function WorkspaceShell({
     document.documentElement.dataset.theme = preferences?.theme || 'dark';
   }, [preferences?.theme]);
 
+  const gridMargin = preferences?.grid_margin || 'md';
+
   return (
     <div className="relative min-h-screen bg-zinc-950 text-zinc-100">
       <ParticleBackground
@@ -42,7 +45,10 @@ export default function WorkspaceShell({
         links={preferences?.particles_links !== false}
       />
 
-      <div className="relative z-10 mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-6">
+      <div
+        data-grid-margin={gridMargin}
+        className={`relative z-10 mx-auto pb-20 pt-6 ${getContainerWidthClass(gridMargin)}`}
+      >
         {/* Single-row 3-column utility bar: Time (Left) · Search (Center) · Weather (Right) */}
         <TopUtilityBar
           preferences={preferences}

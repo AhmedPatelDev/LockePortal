@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import { CARD_SIZE_OPTIONS, GRID_MARGIN_OPTIONS } from '@/lib/layout';
 import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
 import { THEMES } from '@/lib/themes';
 
@@ -117,6 +118,10 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
   ];
 
   const activeTheme = prefs.theme || 'dark';
+  const cardSize = prefs.card_size || 'medium';
+  const cardsPerRow = Number(prefs.cards_per_row) || 4;
+  const gridMargin = prefs.grid_margin || 'md';
+  const compact = prefs.card_density === 'compact';
   const textScale = Number(prefs.text_scale) || 1;
   const iconScale = Number(prefs.icon_scale) || 1;
   const particlesEnabled = prefs.particles_enabled !== false;
@@ -461,44 +466,260 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
         {/* Live Card Preview */}
         <div className="mt-5">
           <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-            Live Card Preview
+            Live Card Preview ({CARD_SIZE_OPTIONS.find((o) => o.id === cardSize)?.label || 'Medium'})
           </div>
-          <div className="max-w-xs">
-            <div
-              className={`relative flex gap-3.5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90 ${
-                prefs.show_descriptions !== false ? 'items-start' : 'items-center'
-              } ${prefs.card_density === 'compact' ? 'p-3.5' : 'p-4'}`}
-            >
-              {isAdmin && prefs.show_health_dots !== false && (
-                <span
-                  aria-hidden="true"
-                  style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                  className="absolute right-0 top-0 h-4 w-4 bg-emerald-500"
+          <div className={cardSize === 'icon' ? 'max-w-[160px]' : cardSize === 'large' ? 'max-w-md' : 'max-w-xs'}>
+            {cardSize === 'icon' ? (
+              <div
+                className={`relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90 text-center ${
+                  compact ? 'px-2.5 py-3' : 'px-3 py-4'
+                }`}
+              >
+                {isAdmin && prefs.show_health_dots !== false && (
+                  <span
+                    aria-hidden="true"
+                    style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
+                    className="absolute right-0 top-0 h-4 w-4 bg-emerald-500"
+                  />
+                )}
+                <AppIcon
+                  icon="di:home-assistant"
+                  name="Home Assistant"
+                  size={compact ? 'md' : 'lg'}
+                  scale={iconScale}
                 />
-              )}
-              <AppIcon
-                icon="di:home-assistant"
-                name="Home Assistant"
-                size={prefs.card_density === 'compact' ? 'sm' : 'md'}
-                scale={iconScale}
-              />
-              <div className="min-w-0 flex-1 pr-2">
                 <div
-                  style={{ fontSize: `${(0.875 * textScale).toFixed(4)}rem` }}
-                  className="truncate font-medium text-zinc-100"
+                  style={{ fontSize: `${(0.8125 * textScale).toFixed(4)}rem` }}
+                  className="w-full truncate font-medium text-zinc-100"
                 >
                   Home Assistant
                 </div>
-                {prefs.show_descriptions !== false && (
-                  <p
-                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
-                    className="mt-1 truncate text-zinc-400"
-                  >
-                    Home automation &amp; control
-                  </p>
+              </div>
+            ) : (
+              <div
+                className={`relative flex overflow-hidden border border-zinc-800 bg-zinc-950/90 ${
+                  cardSize === 'large' ? 'gap-4 rounded-2xl' : 'gap-3.5 rounded-xl'
+                } ${prefs.show_descriptions !== false ? 'items-start' : 'items-center'} ${
+                  cardSize === 'large'
+                    ? compact
+                      ? 'p-4'
+                      : 'p-5'
+                    : compact
+                      ? 'p-3.5'
+                      : 'p-4'
+                }`}
+              >
+                {isAdmin && prefs.show_health_dots !== false && (
+                  <span
+                    aria-hidden="true"
+                    style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
+                    className={`absolute right-0 top-0 bg-emerald-500 ${
+                      cardSize === 'large' ? 'h-5 w-5' : 'h-4 w-4'
+                    }`}
+                  />
                 )}
+                <AppIcon
+                  icon="di:home-assistant"
+                  name="Home Assistant"
+                  size={
+                    cardSize === 'large'
+                      ? compact
+                        ? 'lg'
+                        : 'xl'
+                      : compact
+                        ? 'sm'
+                        : 'md'
+                  }
+                  scale={iconScale}
+                />
+                <div className="min-w-0 flex-1 pr-2">
+                  <div
+                    style={{
+                      fontSize: `${(
+                        (cardSize === 'large' ? 1 : 0.875) * textScale
+                      ).toFixed(4)}rem`,
+                    }}
+                    className={`truncate text-zinc-100 ${
+                      cardSize === 'large' ? 'font-semibold' : 'font-medium'
+                    }`}
+                  >
+                    Home Assistant
+                  </div>
+                  {prefs.show_descriptions !== false && (
+                    <p
+                      style={{
+                        fontSize: `${(
+                          (cardSize === 'large' ? 0.8125 : 0.75) * textScale
+                        ).toFixed(4)}rem`,
+                      }}
+                      className={
+                        cardSize === 'large'
+                          ? 'mt-1.5 line-clamp-3 leading-relaxed text-zinc-400'
+                          : 'mt-1 truncate text-zinc-400'
+                      }
+                    >
+                      Home automation, sensors &amp; local smart-home control dashboard
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Card Size */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <h3 className="text-sm font-semibold text-zinc-100">Card Size</h3>
+        <p className="mt-1 text-xs text-zinc-400">
+          Choose between compact icon tiles, balanced cards, or spacious detailed cards.
+        </p>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {CARD_SIZE_OPTIONS.map((opt) => {
+            const active = cardSize === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange({ card_size: opt.id })}
+                className={`cursor-pointer rounded-xl border p-4 text-left transition ${
+                  active
+                    ? 'border-zinc-400 bg-zinc-800/80 ring-1 ring-zinc-400/40'
+                    : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                }`}
+              >
+                {/* Wireframe miniature */}
+                <div className="mb-3 flex h-12 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950/90 px-3">
+                  {opt.id === 'icon' && (
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="h-4 w-4 rounded border border-zinc-600 bg-zinc-800" />
+                      <span className="h-1.5 w-8 rounded-full bg-zinc-500" />
+                    </div>
+                  )}
+                  {opt.id === 'medium' && (
+                    <div className="flex w-full items-center gap-2">
+                      <span className="h-5 w-5 shrink-0 rounded border border-zinc-600 bg-zinc-800" />
+                      <div className="flex-1 space-y-1">
+                        <span className="block h-1.5 w-12 rounded-full bg-zinc-400" />
+                        <span className="block h-1 w-16 rounded-full bg-zinc-600" />
+                      </div>
+                    </div>
+                  )}
+                  {opt.id === 'large' && (
+                    <div className="flex w-full items-center gap-2.5">
+                      <span className="h-7 w-7 shrink-0 rounded-md border border-zinc-600 bg-zinc-800" />
+                      <div className="flex-1 space-y-1">
+                        <span className="block h-2 w-14 rounded-full bg-zinc-300" />
+                        <span className="block h-1 w-full rounded-full bg-zinc-600" />
+                        <span className="block h-1 w-4/5 rounded-full bg-zinc-700" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-sm font-medium text-zinc-100">
+                  {opt.label}
+                </div>
+                <div className="mt-1 text-xs leading-relaxed text-zinc-400">
+                  {opt.desc}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Margin & Cards Per Row */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 space-y-6">
+        <div>
+          <h3 className="text-sm font-semibold text-zinc-100">
+            Margin &amp; Cards Per Row
+          </h3>
+          <p className="mt-1 text-xs text-zinc-400">
+            Control maximum horizontal cards per row on desktop and the outer viewport margin. Grids adapt automatically on smaller screens.
+          </p>
+        </div>
+
+        {/* Max Cards Per Row */}
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold text-zinc-200">
+                Max Cards Per Row
+              </div>
+              <div className="mt-0.5 text-[11px] text-zinc-400">
+                Desktop column cap (2 to 10 cards across)
               </div>
             </div>
+            <span className="rounded border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 font-mono text-xs text-zinc-200">
+              {cardsPerRow} / row
+            </span>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {[2, 3, 4, 5, 6, 8, 10].map((cols) => {
+              const active = cardsPerRow === cols;
+              return (
+                <button
+                  key={cols}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChange({ cards_per_row: cols })}
+                  className={`cursor-pointer rounded-lg border px-3 py-1 font-mono text-xs font-medium transition ${
+                    active
+                      ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                      : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                  }`}
+                >
+                  {cols}
+                </button>
+              );
+            })}
+          </div>
+
+          <input
+            type="range"
+            aria-label="Cards Per Row Slider"
+            min={2}
+            max={10}
+            step={1}
+            value={cardsPerRow}
+            onChange={(e) => onChange({ cards_per_row: Number(e.target.value) })}
+            className="mt-3 w-full accent-zinc-200"
+          />
+        </div>
+
+        {/* Horizontal Margin / Container Width */}
+        <div>
+          <div className="mb-3 text-xs font-semibold text-zinc-200">
+            Horizontal Margin
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {GRID_MARGIN_OPTIONS.map((opt) => {
+              const active = gridMargin === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChange({ grid_margin: opt.id })}
+                  className={`cursor-pointer rounded-xl border p-3 text-left transition ${
+                    active
+                      ? 'border-zinc-400 bg-zinc-800/80'
+                      : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                  }`}
+                >
+                  <div className="text-xs font-semibold text-zinc-100">
+                    {opt.label}
+                  </div>
+                  <div className="mt-1 text-[11px] text-zinc-400">
+                    {opt.desc}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

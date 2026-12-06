@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
 import WorkspaceShell from '@/components/WorkspaceShell';
+import { getGridColsClass } from '@/lib/layout';
 import { buildSearchUrl } from '@/lib/search';
 
 const ACCENT_DOT = {
@@ -109,12 +110,21 @@ export default function PortalView({
     >
       {(prefs) => {
         const compact = prefs.card_density === 'compact';
+        const cardSize = prefs.card_size || 'medium';
+        const cardsPerRow = Number(prefs.cards_per_row) || 4;
         const showDescriptions = prefs.show_descriptions !== false;
         const showHealthDots = prefs.show_health_dots !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
         const textScale = Number(prefs.text_scale) || 1;
         const iconScale = Number(prefs.icon_scale) || 1;
         const dotAccent = ACCENT_DOT[prefs.theme_accent] || ACCENT_DOT.zinc;
+        const gridColsClass = getGridColsClass(cardsPerRow, cardSize);
+        const gridGapClass =
+          cardSize === 'icon'
+            ? 'gap-3'
+            : cardSize === 'large'
+              ? 'gap-4'
+              : 'gap-3.5';
 
         return (
           <div>
@@ -194,7 +204,11 @@ export default function PortalView({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div
+                      data-card-size={cardSize}
+                      data-cards-per-row={cardsPerRow}
+                      className={`grid ${gridGapClass} ${gridColsClass}`}
+                    >
                       {items.map((app) => {
                         const health = healthMap[app.id];
                         const status = health?.status || 'unknown';
@@ -212,8 +226,39 @@ export default function PortalView({
                               : 'bg-zinc-600/70';
 
                         const hasDescription = Boolean(
-                          showDescriptions && app.description
+                          cardSize !== 'icon' &&
+                            showDescriptions &&
+                            app.description
                         );
+
+                        const iconSize =
+                          cardSize === 'icon'
+                            ? compact
+                              ? 'md'
+                              : 'lg'
+                            : cardSize === 'large'
+                              ? compact
+                                ? 'lg'
+                                : 'xl'
+                              : compact
+                                ? 'sm'
+                                : 'md';
+
+                        const cardLayoutClass =
+                          cardSize === 'icon'
+                            ? `flex-col items-center justify-center gap-2.5 rounded-xl text-center ${
+                                compact ? 'px-2.5 py-3' : 'px-3 py-4'
+                              }`
+                            : cardSize === 'large'
+                              ? `gap-4 rounded-2xl ${
+                                  hasDescription ? 'items-start' : 'items-center'
+                                } ${compact ? 'p-4' : 'p-5'}`
+                              : `gap-3.5 rounded-xl ${
+                                  hasDescription ? 'items-start' : 'items-center'
+                                } ${compact ? 'p-3.5' : 'p-4'}`;
+
+                        const cornerSizeClass =
+                          cardSize === 'large' ? 'h-5 w-5' : 'h-4 w-4';
 
                         return (
                           <a
@@ -221,9 +266,7 @@ export default function PortalView({
                             href={app.url}
                             target={openNewTab ? '_blank' : undefined}
                             rel={openNewTab ? 'noopener noreferrer' : undefined}
-                            className={`group relative flex gap-3.5 overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-900/75 transition hover:border-zinc-700 hover:bg-zinc-900 ${
-                              hasDescription ? 'items-start' : 'items-center'
-                            } ${compact ? 'p-3.5' : 'p-4'}`}
+                            className={`group relative flex overflow-hidden border border-zinc-800/90 bg-zinc-900/75 transition hover:border-zinc-700 hover:bg-zinc-900 ${cardLayoutClass}`}
                           >
                             {isAdmin && showHealthDots && hasHealthCheck && (
                               <span
@@ -243,38 +286,63 @@ export default function PortalView({
                                 style={{
                                   clipPath: 'polygon(0 0, 100% 0, 100% 100%)',
                                 }}
-                                className={`pointer-events-auto absolute right-0 top-0 h-4 w-4 ${cornerClass}`}
+                                className={`pointer-events-auto absolute right-0 top-0 ${cornerSizeClass} ${cornerClass}`}
                               />
                             )}
 
                             <AppIcon
                               icon={app.icon}
                               name={app.name}
-                              size={compact ? 'sm' : 'md'}
+                              size={iconSize}
                               scale={iconScale}
                             />
 
-                            <div className="min-w-0 flex-1 pr-2">
+                            {cardSize === 'icon' ? (
                               <h3
                                 style={{
-                                  fontSize: `${(0.875 * textScale).toFixed(4)}rem`,
+                                  fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
                                 }}
-                                className="truncate font-medium text-zinc-100 group-hover:text-zinc-50"
+                                className="w-full truncate font-medium text-zinc-100 group-hover:text-zinc-50"
                               >
                                 {app.name}
                               </h3>
-
-                              {hasDescription && (
-                                <p
+                            ) : (
+                              <div className="min-w-0 flex-1 pr-2">
+                                <h3
                                   style={{
-                                    fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
+                                    fontSize: `${(
+                                      (cardSize === 'large' ? 1 : 0.875) *
+                                      textScale
+                                    ).toFixed(4)}rem`,
                                   }}
-                                  className="mt-1 line-clamp-2 leading-relaxed text-zinc-400"
+                                  className={`truncate text-zinc-100 group-hover:text-zinc-50 ${
+                                    cardSize === 'large'
+                                      ? 'font-semibold'
+                                      : 'font-medium'
+                                  }`}
                                 >
-                                  {app.description}
-                                </p>
-                              )}
-                            </div>
+                                  {app.name}
+                                </h3>
+
+                                {hasDescription && (
+                                  <p
+                                    style={{
+                                      fontSize: `${(
+                                        (cardSize === 'large' ? 0.8125 : 0.75) *
+                                        textScale
+                                      ).toFixed(4)}rem`,
+                                    }}
+                                    className={
+                                      cardSize === 'large'
+                                        ? 'mt-1.5 line-clamp-4 leading-relaxed text-zinc-400'
+                                        : 'mt-1 line-clamp-2 leading-relaxed text-zinc-400'
+                                    }
+                                  >
+                                    {app.description}
+                                  </p>
+                                )}
+                              </div>
+                            )}
                           </a>
                         );
                       })}

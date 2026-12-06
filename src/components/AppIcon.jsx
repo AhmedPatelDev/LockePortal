@@ -7,6 +7,7 @@ const BASE_SIZE_PX = {
   sm: 32,
   md: 40,
   lg: 44,
+  xl: 52,
 };
 
 export default function AppIcon({

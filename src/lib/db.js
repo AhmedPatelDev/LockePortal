@@ -1,6 +1,7 @@
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { decrypt, encrypt, ensureDataDir } from '@/lib/crypto';
+import { VALID_CARD_SIZES, VALID_GRID_MARGINS } from '@/lib/layout';
 import { VALID_THEME_IDS } from '@/lib/themes';
 
 export const DEFAULT_OIDC_SCOPES = 'openid profile email groups';
@@ -14,6 +15,9 @@ export const DEFAULT_USER_PREFERENCES = {
   theme: 'dark',
   theme_accent: 'zinc',
   card_density: 'comfortable',
+  card_size: 'medium',
+  cards_per_row: 4,
+  grid_margin: 'md',
   show_descriptions: true,
   show_health_dots: true,
   text_scale: 1,
@@ -562,6 +566,19 @@ export function normalizeUserPreferences(raw = {}) {
     card_density: VALID_DENSITY.has(src.card_density)
       ? src.card_density
       : DEFAULT_USER_PREFERENCES.card_density,
+    card_size: VALID_CARD_SIZES.has(src.card_size)
+      ? src.card_size
+      : DEFAULT_USER_PREFERENCES.card_size,
+    cards_per_row: clampNumber(
+      src.cards_per_row,
+      2,
+      10,
+      DEFAULT_USER_PREFERENCES.cards_per_row,
+      true
+    ),
+    grid_margin: VALID_GRID_MARGINS.has(src.grid_margin)
+      ? src.grid_margin
+      : DEFAULT_USER_PREFERENCES.grid_margin,
     show_descriptions:
       typeof src.show_descriptions === 'boolean'
         ? src.show_descriptions

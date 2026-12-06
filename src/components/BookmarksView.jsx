@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
 import WorkspaceShell from '@/components/WorkspaceShell';
+import { getGridColsClass } from '@/lib/layout';
 import { buildSearchUrl } from '@/lib/search';
 
 function extractHostname(rawUrl) {
@@ -13,11 +14,11 @@ function extractHostname(rawUrl) {
   }
 }
 
-function BookmarkCardIcon({ bookmark, scale = 1 }) {
+function BookmarkCardIcon({ bookmark, size = 'sm', scale = 1 }) {
   const customIcon = (bookmark.icon || '').trim();
   const host = extractHostname(bookmark.url);
   const resolved = customIcon || (host ? `/api/favicon?host=${encodeURIComponent(host)}` : '');
-  return <AppIcon icon={resolved} name={bookmark.title} size="sm" scale={scale} />;
+  return <AppIcon icon={resolved} name={bookmark.title} size={size} scale={scale} />;
 }
 
 export default function BookmarksView({
@@ -206,10 +207,19 @@ export default function BookmarksView({
     >
       {(prefs) => {
         const compact = prefs.card_density === 'compact';
+        const cardSize = prefs.card_size || 'medium';
+        const cardsPerRow = Number(prefs.cards_per_row) || 4;
         const showDescriptions = prefs.show_descriptions !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
         const textScale = Number(prefs.text_scale) || 1;
         const iconScale = Number(prefs.icon_scale) || 1;
+        const gridColsClass = getGridColsClass(cardsPerRow, cardSize);
+        const gridGapClass =
+          cardSize === 'icon'
+            ? 'gap-3'
+            : cardSize === 'large'
+              ? 'gap-4'
+              : 'gap-3.5';
 
         return (
           <div>
@@ -287,9 +297,39 @@ export default function BookmarksView({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    <div
+                      data-card-size={cardSize}
+                      data-cards-per-row={cardsPerRow}
+                      className={`grid ${gridGapClass} ${gridColsClass}`}
+                    >
                       {items.map((bookmark) => {
                         const host = extractHostname(bookmark.url);
+                        const iconSize =
+                          cardSize === 'icon'
+                            ? compact
+                              ? 'sm'
+                              : 'md'
+                            : cardSize === 'large'
+                              ? compact
+                                ? 'md'
+                                : 'lg'
+                              : 'sm';
+
+                        const wrapperRadius =
+                          cardSize === 'large' ? 'rounded-2xl' : 'rounded-xl';
+                        const wrapperPadding =
+                          cardSize === 'icon'
+                            ? compact
+                              ? 'px-2.5 py-3'
+                              : 'px-3 py-4'
+                            : cardSize === 'large'
+                              ? compact
+                                ? 'p-4'
+                                : 'p-5'
+                              : compact
+                                ? 'p-3.5'
+                                : 'p-4';
+
                         return (
                           <div
                             key={bookmark.id}
@@ -301,50 +341,80 @@ export default function BookmarksView({
                             onDrop={() => {
                               if (reordering) handleDrop(bookmark.id);
                             }}
-                            className={`group relative rounded-xl border bg-zinc-900/75 transition ${
+                            className={`group relative border bg-zinc-900/75 transition ${wrapperRadius} ${
                               reordering
                                 ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
                                 : 'border-zinc-800/90 hover:border-zinc-700 hover:bg-zinc-900'
-                            } ${compact ? 'p-3.5' : 'p-4'}`}
+                            } ${wrapperPadding}`}
                           >
                             <a
                               href={bookmark.url}
                               target={openNewTab ? '_blank' : undefined}
                               rel={openNewTab ? 'noopener noreferrer' : undefined}
-                              className="flex items-start gap-3"
+                              className={
+                                cardSize === 'icon'
+                                  ? 'flex flex-col items-center justify-center gap-2 text-center'
+                                  : `flex items-start ${cardSize === 'large' ? 'gap-4' : 'gap-3'}`
+                              }
                             >
                               <BookmarkCardIcon
                                 bookmark={bookmark}
+                                size={iconSize}
                                 scale={iconScale}
                               />
-                              <div className="min-w-0 flex-1 pr-10">
+                              {cardSize === 'icon' ? (
                                 <h3
                                   style={{
-                                    fontSize: `${(0.875 * textScale).toFixed(4)}rem`,
+                                    fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
                                   }}
-                                  className="truncate font-medium text-zinc-100 group-hover:text-zinc-50"
+                                  className="w-full truncate font-medium text-zinc-100 group-hover:text-zinc-50"
                                 >
                                   {bookmark.title}
                                 </h3>
-                                {showDescriptions && bookmark.description && (
+                              ) : (
+                                <div className="min-w-0 flex-1 pr-10">
+                                  <h3
+                                    style={{
+                                      fontSize: `${(
+                                        (cardSize === 'large' ? 1 : 0.875) *
+                                        textScale
+                                      ).toFixed(4)}rem`,
+                                    }}
+                                    className={`truncate text-zinc-100 group-hover:text-zinc-50 ${
+                                      cardSize === 'large'
+                                        ? 'font-semibold'
+                                        : 'font-medium'
+                                    }`}
+                                  >
+                                    {bookmark.title}
+                                  </h3>
+                                  {showDescriptions && bookmark.description && (
+                                    <p
+                                      style={{
+                                        fontSize: `${(
+                                          (cardSize === 'large' ? 0.8125 : 0.75) *
+                                          textScale
+                                        ).toFixed(4)}rem`,
+                                      }}
+                                      className={
+                                        cardSize === 'large'
+                                          ? 'mt-1.5 line-clamp-4 leading-relaxed text-zinc-400'
+                                          : 'mt-1 line-clamp-2 leading-relaxed text-zinc-400'
+                                      }
+                                    >
+                                      {bookmark.description}
+                                    </p>
+                                  )}
                                   <p
                                     style={{
-                                      fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
+                                      fontSize: `${(0.6875 * textScale).toFixed(4)}rem`,
                                     }}
-                                    className="mt-1 line-clamp-2 leading-relaxed text-zinc-400"
+                                    className="mt-1 truncate font-mono text-zinc-500"
                                   >
-                                    {bookmark.description}
+                                    {host || bookmark.url}
                                   </p>
-                                )}
-                                <p
-                                  style={{
-                                    fontSize: `${(0.6875 * textScale).toFixed(4)}rem`,
-                                  }}
-                                  className="mt-1 truncate font-mono text-zinc-500"
-                                >
-                                  {host || bookmark.url}
-                                </p>
-                              </div>
+                                </div>
+                              )}
                             </a>
 
                             {reordering ? (
