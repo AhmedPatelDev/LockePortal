@@ -1,7 +1,9 @@
 node_modules
 .next
 data
+data-mock
 docs
+scripts
 .github
 .git
 .gitignore

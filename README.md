@@ -147,6 +147,12 @@ npm install
 # Start development server on http://localhost:3000
 npm run dev
 
+# Or start offline local mock mode (mock OIDC + Caddy + seeded apps & widgets)
+npm run dev:mock
+
+# Reset seeded mock data in ./data-mock
+npm run dev:mock -- --reset
+
 # Build standalone production bundle
 npm run build
 ```
