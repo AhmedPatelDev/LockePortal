@@ -24,7 +24,7 @@ function BookmarkCardIcon({ bookmark, size = 'sm', scale = 1 }) {
       name={bookmark.title}
       size={size}
       scale={scale}
-      frameless
+      variant="soft"
     />
   );
 }
@@ -325,7 +325,13 @@ export default function BookmarksView({
                                 : 'md';
 
                         const wrapperRadius =
-                          cardSize === 'large' ? 'rounded-2xl' : 'rounded-xl';
+                          cardSize === 'icon' || cardSize === 'large'
+                            ? 'rounded-2xl'
+                            : 'rounded-xl';
+                        const wrapperSurface =
+                          cardSize === 'icon'
+                            ? 'border-zinc-800/70 bg-zinc-900/80 hover:border-zinc-700/80'
+                            : 'border-zinc-800/90 bg-zinc-900/75 hover:border-zinc-700';
                         const wrapperPadding =
                           cardSize === 'icon'
                             ? compact
@@ -350,10 +356,10 @@ export default function BookmarksView({
                             onDrop={() => {
                               if (reordering) handleDrop(bookmark.id);
                             }}
-                            className={`group relative overflow-hidden border bg-zinc-900/75 transition ${wrapperRadius} ${
+                            className={`group relative overflow-hidden border transition ${wrapperRadius} ${
                               reordering
-                                ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
-                                : 'border-zinc-800/90 hover:border-zinc-700 hover:bg-zinc-900'
+                                ? 'cursor-grab border-dashed border-zinc-600 bg-zinc-900/75 hover:border-zinc-400'
+                                : `${wrapperSurface} hover:bg-zinc-900`
                             } ${wrapperPadding}`}
                           >
                             <a
@@ -374,9 +380,9 @@ export default function BookmarksView({
                               {cardSize === 'icon' ? (
                                 <h3
                                   style={{
-                                    fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
+                                    fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
                                   }}
-                                  className="w-full truncate font-medium leading-tight text-zinc-200 group-hover:text-zinc-50"
+                                  className="w-full truncate font-medium leading-tight text-zinc-100 group-hover:text-zinc-50"
                                 >
                                   {bookmark.title}
                                 </h3>

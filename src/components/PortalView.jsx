@@ -219,9 +219,9 @@ export default function PortalView({
 
                         const cornerClass =
                           status === 'online'
-                            ? 'bg-emerald-500/90'
+                            ? 'bg-emerald-400'
                             : status === 'offline'
-                              ? 'bg-red-500/90'
+                              ? 'bg-red-500'
                               : 'bg-zinc-600/60';
 
                         const hasDescription = Boolean(
@@ -245,19 +245,19 @@ export default function PortalView({
 
                         const cardLayoutClass =
                           cardSize === 'icon'
-                            ? `aspect-square flex-col items-center justify-center gap-2 rounded-xl text-center ${
+                            ? `aspect-square flex-col items-center justify-center gap-2 rounded-2xl border-zinc-800/70 bg-zinc-900/80 hover:border-zinc-700/80 text-center ${
                                 compact ? 'px-1.5 py-2' : 'px-2 py-2.5'
                               }`
                             : cardSize === 'large'
-                              ? `gap-4 rounded-2xl ${
+                              ? `gap-4 rounded-2xl border-zinc-800/90 bg-zinc-900/75 hover:border-zinc-700 ${
                                   hasDescription ? 'items-start' : 'items-center'
                                 } ${compact ? 'p-4' : 'p-5'}`
-                              : `gap-3 rounded-xl ${
+                              : `gap-3 rounded-xl border-zinc-800/90 bg-zinc-900/75 hover:border-zinc-700 ${
                                   hasDescription ? 'items-start' : 'items-center'
                                 } ${compact ? 'p-3' : 'p-3.5'}`;
 
                         const cornerSizeClass =
-                          cardSize === 'large' ? 'h-3.5 w-3.5' : 'h-3 w-3';
+                          cardSize === 'medium' ? 'h-4 w-4' : 'h-5 w-5';
 
                         return (
                           <a
@@ -265,7 +265,7 @@ export default function PortalView({
                             href={app.url}
                             target={openNewTab ? '_blank' : undefined}
                             rel={openNewTab ? 'noopener noreferrer' : undefined}
-                            className={`group relative flex overflow-hidden border border-zinc-800/90 bg-zinc-900/75 transition hover:border-zinc-700 hover:bg-zinc-900 ${cardLayoutClass}`}
+                            className={`group relative flex overflow-hidden border transition hover:bg-zinc-900 ${cardLayoutClass}`}
                           >
                             {isAdmin && showHealthDots && hasHealthCheck && (
                               <span
@@ -294,15 +294,15 @@ export default function PortalView({
                               name={app.name}
                               size={iconSize}
                               scale={iconScale}
-                              frameless
+                              variant="soft"
                             />
 
                             {cardSize === 'icon' ? (
                               <h3
                                 style={{
-                                  fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
+                                  fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
                                 }}
-                                className="w-full truncate font-medium leading-tight text-zinc-200 group-hover:text-zinc-50"
+                                className="w-full truncate font-medium leading-tight text-zinc-100 group-hover:text-zinc-50"
                               >
                                 {app.name}
                               </h3>
