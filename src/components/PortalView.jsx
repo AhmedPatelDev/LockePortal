@@ -3,18 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import { ACCENT_GLOW_STYLES } from '@/components/PrimaryTabs';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import { getCardGridStyle } from '@/lib/layout';
 import { buildSearchUrl } from '@/lib/search';
-
-const ACCENT_DOT = {
-  zinc: 'bg-zinc-100',
-  emerald: 'bg-emerald-400',
-  sky: 'bg-sky-400',
-  amber: 'bg-amber-400',
-  rose: 'bg-rose-400',
-  indigo: 'bg-indigo-400',
-};
 
 export default function PortalView({
   session,
@@ -118,7 +110,8 @@ export default function PortalView({
         const uiScale = Number(prefs.ui_scale) || 1;
         const textScale = Number(prefs.text_scale) || 1;
         const iconScale = Number(prefs.icon_scale) || 1;
-        const dotAccent = ACCENT_DOT[prefs.theme_accent] || ACCENT_DOT.zinc;
+        const accentStyle =
+          ACCENT_GLOW_STYLES[prefs.theme_accent] || ACCENT_GLOW_STYLES.zinc;
         const gridStyle = getCardGridStyle(cardSize, {
           compact,
           textScale,
@@ -150,9 +143,16 @@ export default function PortalView({
                     >
                       {item.label}
                       {active && (
-                        <span
-                          className={`absolute bottom-0 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${dotAccent}`}
-                        />
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute -inset-x-0.5 bottom-0 h-1.5 rounded-full opacity-55 blur-xs ${accentStyle.bar}`}
+                          />
+                          <span
+                            style={{ boxShadow: accentStyle.shadow }}
+                            className={`absolute inset-x-0 bottom-0 h-[2px] rounded-full ${accentStyle.bar}`}
+                          />
+                        </>
                       )}
                     </button>
                   );

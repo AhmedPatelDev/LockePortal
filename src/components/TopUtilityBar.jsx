@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { resolveIconUrl } from '@/lib/icons';
 import { buildSearchUrl, resolveSearchEngine } from '@/lib/search';
 
 const ACCENT_RING = {
@@ -119,6 +120,7 @@ export default function TopUtilityBar({
   const ringClass = ACCENT_RING[accent] || ACCENT_RING.zinc;
   const uiScale = Number(preferences?.ui_scale) || 1;
   const glyphPx = Math.round(16 * uiScale);
+  const [searchIconFailed, setSearchIconFailed] = useState(false);
 
   const effectiveLat = (
     preferences?.weather_lat ||
@@ -135,6 +137,11 @@ export default function TopUtilityBar({
     preferences?.weather_unit || systemSettings?.weather_unit || 'C';
 
   const searchEngine = resolveSearchEngine(preferences, systemSettings);
+  const searchEngineIconUrl = resolveIconUrl(searchEngine?.icon || '');
+
+  useEffect(() => {
+    setSearchIconFailed(false);
+  }, [searchEngineIconUrl]);
 
   // Clock ticker (runs only client-side to avoid SSR hydration mismatch)
   useEffect(() => {
@@ -367,6 +374,39 @@ export default function TopUtilityBar({
         <div className="w-full">
           {preferences?.search_enabled && (
             <form onSubmit={handleFormSubmit} className="relative w-full">
+              <span
+                data-search-engine-icon={searchEngine?.id || 'default'}
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-1/2 flex -translate-y-1/2 items-center justify-center ${
+                  preferences?.search_style === 'minimal' ? 'left-1.5' : 'left-3.5'
+                }`}
+              >
+                {searchEngineIconUrl && !searchIconFailed ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={searchEngineIconUrl}
+                    alt={`${searchEngine.label} icon`}
+                    style={{ width: `${glyphPx}px`, height: `${glyphPx}px` }}
+                    className="object-contain opacity-90"
+                    onError={() => setSearchIconFailed(true)}
+                  />
+                ) : (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ width: `${glyphPx}px`, height: `${glyphPx}px` }}
+                    className="text-zinc-400"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                )}
+              </span>
+
               <input
                 ref={searchInputRef}
                 type="search"
@@ -376,6 +416,10 @@ export default function TopUtilityBar({
                   fontSize: `${(0.875 * uiScale).toFixed(4)}rem`,
                   paddingTop: `${(0.625 * uiScale).toFixed(4)}rem`,
                   paddingBottom: `${(0.625 * uiScale).toFixed(4)}rem`,
+                  paddingLeft: `${(
+                    (preferences?.search_style === 'minimal' ? 1.9 : 2.55) *
+                    uiScale
+                  ).toFixed(4)}rem`,
                 }}
                 placeholder={
                   searchPlaceholder.includes('{engine}')
@@ -384,8 +428,8 @@ export default function TopUtilityBar({
                 }
                 className={
                   preferences?.search_style === 'minimal'
-                    ? `w-full border-b border-zinc-800 bg-transparent px-2 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none ${ringClass}`
-                    : `w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 ${ringClass}`
+                    ? `w-full border-b border-zinc-800 bg-transparent pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none ${ringClass}`
+                    : `w-full rounded-xl border border-zinc-800 bg-zinc-900/90 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 ${ringClass}`
                 }
               />
               <span

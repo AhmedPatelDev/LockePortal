@@ -5,24 +5,28 @@ export const SEARCH_ENGINE_OPTIONS = [
     label: 'DuckDuckGo',
     url: 'https://duckduckgo.com/',
     param: 'q',
+    icon: 'si:duckduckgo',
   },
   {
     id: 'google',
     label: 'Google',
     url: 'https://www.google.com/search',
     param: 'q',
+    icon: 'si:google',
   },
   {
     id: 'brave',
     label: 'Brave Search',
     url: 'https://search.brave.com/search',
     param: 'q',
+    icon: 'si:brave',
   },
   {
     id: 'kagi',
     label: 'Kagi',
     url: 'https://kagi.com/search',
     param: 'q',
+    icon: 'si:kagi',
   },
   { id: 'custom', label: 'Custom / SearXNG' },
 ];
@@ -31,12 +35,26 @@ const PRESETS = Object.fromEntries(
   SEARCH_ENGINE_OPTIONS.filter((o) => o.url).map((o) => [o.id, o])
 );
 
+function faviconFallback(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.replace(/^www\./, '');
+    return host ? `/api/favicon?host=${encodeURIComponent(host)}` : '';
+  } catch {
+    return '';
+  }
+}
+
 export function resolveSearchEngine(preferences = {}, systemSettings = {}) {
+  const fallbackUrl = (systemSettings?.search_engine_url || '').trim();
   const fallback = {
     id: 'default',
     label: (systemSettings?.search_label || '').trim() || 'Web',
-    url: (systemSettings?.search_engine_url || '').trim(),
+    url: fallbackUrl,
     param: (systemSettings?.search_query_param || '').trim() || 'q',
+    icon:
+      (systemSettings?.search_icon || '').trim() ||
+      faviconFallback(fallbackUrl) ||
+      'si:duckduckgo',
   };
 
   const selected = preferences?.search_engine || 'default';
@@ -52,6 +70,7 @@ export function resolveSearchEngine(preferences = {}, systemSettings = {}) {
       label: hostLabel,
       url: customUrl,
       param: (preferences?.search_engine_param || '').trim() || 'q',
+      icon: faviconFallback(customUrl),
     };
   }
 

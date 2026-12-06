@@ -1,7 +1,22 @@
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { headers } from 'next/headers';
 import './globals.css';
 import { getSystemSettings, getUserPreferences } from '@/lib/db';
 import { getSession } from '@/lib/session';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
 
 export async function generateMetadata() {
   let iconHref = '/api/site-icon';
@@ -41,8 +56,12 @@ export default async function RootLayout({ children }) {
   }
 
   return (
-    <html lang="en" data-theme={initialTheme}>
-      <body className="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-zinc-700 selection:text-zinc-100">
+    <html
+      lang="en"
+      data-theme={initialTheme}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-zinc-950 font-sans text-zinc-100 antialiased selection:bg-zinc-700 selection:text-zinc-100">
         {children}
       </body>
     </html>
