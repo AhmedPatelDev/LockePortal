@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import AdminAppsPanel from './AdminAppsPanel';
-import AdminAuthSystemPanel from './AdminAuthSystemPanel';
+import AdminAuthPanel from './AdminAuthPanel';
 import AdminCaddyPanel from './AdminCaddyPanel';
 import AdminDashboardPanel from './AdminDashboardPanel';
+import AdminDockerPanel from './AdminDockerPanel';
+import AdminSystemPanel from './AdminSystemPanel';
 import {
   UserAppearancePanel,
   UserGeneralPanel,
@@ -46,9 +48,19 @@ const ADMIN_TABS = [
     subtitle: 'Single-file Caddyfile editor and Admin API reload pipeline',
   },
   {
+    id: 'docker',
+    label: 'Docker',
+    subtitle: 'Docker socket connection, diagnostics, and detected containers',
+  },
+  {
     id: 'auth',
-    label: 'Auth & System',
-    subtitle: 'Single Sign-On provider, global defaults, and JSON backups',
+    label: 'Authentication',
+    subtitle: 'Single Sign-On (OIDC) provider and admin group access',
+  },
+  {
+    id: 'system',
+    label: 'System',
+    subtitle: 'Browser tab icon, global search & weather defaults, and JSON backups',
   },
 ];
 
@@ -66,6 +78,7 @@ export default function SettingsWorkspace({
   initialWidgets = [],
   providers = [],
   initialCaddy = {},
+  initialDocker = {},
 }) {
   const allowedTabIds = isBootstrap
     ? ['auth']
@@ -338,12 +351,22 @@ export default function SettingsWorkspace({
               <AdminCaddyPanel initialCaddy={initialCaddy} />
             )}
 
+            {activeTab === 'docker' && isAdmin && (
+              <AdminDockerPanel initialDocker={initialDocker} />
+            )}
+
             {activeTab === 'auth' && (isAdmin || isBootstrap) && (
-              <AdminAuthSystemPanel
+              <AdminAuthPanel
                 initialOidc={initialOidc}
-                initialSystem={initialSystem}
                 callbackUrl={callbackUrl}
                 isBootstrap={isBootstrap}
+                advancedMode={advancedMode}
+              />
+            )}
+
+            {activeTab === 'system' && isAdmin && (
+              <AdminSystemPanel
+                initialSystem={initialSystem}
                 advancedMode={advancedMode}
               />
             )}

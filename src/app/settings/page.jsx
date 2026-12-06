@@ -10,6 +10,7 @@ import {
 } from '@/lib/caddy';
 import {
   getCaddySettings,
+  getDockerSettings,
   getPublicOidcConfig,
   getSystemSettings,
   getUserPreferences,
@@ -107,6 +108,9 @@ export default async function SettingsPage({ searchParams }) {
         file: inspectCaddyfile(caddySettings.filePath),
         activeRoutesCount: activeApps.length,
         compiledPreview: compileCaddyfile(baseRead.content || '', activeApps),
+      },
+      initialDocker: {
+        settings: getDockerSettings(),
       },
     };
   } else if (isBootstrap) {

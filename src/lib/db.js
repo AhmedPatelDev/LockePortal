@@ -7,6 +7,7 @@ import { VALID_THEME_IDS } from '@/lib/themes';
 export const DEFAULT_OIDC_SCOPES = 'openid profile email groups';
 export const DEFAULT_CADDY_ADMIN_URL = 'http://caddy:2019';
 export const DEFAULT_CADDY_FILE_PATH = '/etc/caddy/Caddyfile';
+export const DEFAULT_DOCKER_HOST = '/var/run/docker.sock';
 
 export const DEFAULT_USER_PREFERENCES = {
   page_title: '',
@@ -377,6 +378,31 @@ export function saveCaddySettings({ enabled, adminUrl, filePath }) {
   });
   tx();
   return getCaddySettings();
+}
+
+export function getDockerSettings() {
+  const savedHost = (getSetting('docker_host') || '').trim();
+  const envHost = (
+    process.env.DOCKER_SOCKET ||
+    process.env.DOCKER_HOST ||
+    ''
+  ).trim();
+  return {
+    host: savedHost,
+    effectiveHost: savedHost || envHost || DEFAULT_DOCKER_HOST,
+    envHost,
+    source: savedHost ? 'database' : envHost ? 'env' : 'default',
+  };
+}
+
+export function saveDockerSettings({ host = '' } = {}) {
+  const normalized = typeof host === 'string' ? host.trim() : '';
+  if (normalized) {
+    setSetting('docker_host', normalized);
+  } else {
+    deleteSetting('docker_host');
+  }
+  return getDockerSettings();
 }
 
 export function getSystemSettings() {
@@ -1073,6 +1099,7 @@ const BACKUP_SETTING_KEYS = [
   'caddy_enabled',
   'caddy_admin_url',
   'caddy_file_path',
+  'docker_host',
   'search_engine_url',
   'search_query_param',
   'search_label',
