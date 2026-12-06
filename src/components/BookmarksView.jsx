@@ -216,6 +216,7 @@ export default function BookmarksView({
       {(prefs) => {
         const compact = prefs.card_density === 'compact';
         const cardSize = prefs.card_size || 'icon';
+        const cardGap = Number(prefs.card_gap) || 10;
         const showDescriptions = prefs.show_descriptions !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
         const textScale = Number(prefs.text_scale) || 1;
@@ -224,15 +225,8 @@ export default function BookmarksView({
           compact,
           textScale,
           iconScale,
+          cardGap,
         });
-        const gridGapClass =
-          cardSize === 'icon'
-            ? compact
-              ? 'gap-1.5'
-              : 'gap-2'
-            : cardSize === 'large'
-              ? 'gap-3.5'
-              : 'gap-3';
 
         return (
           <div>
@@ -306,8 +300,9 @@ export default function BookmarksView({
 
                     <div
                       data-card-size={cardSize}
+                      data-card-gap={cardGap}
                       style={gridStyle}
-                      className={`grid ${gridGapClass}`}
+                      className="grid"
                     >
                       {items.map((bookmark) => {
                         const host = extractHostname(bookmark.url);

@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import AppIcon from '@/components/AppIcon';
-import { CARD_SIZE_OPTIONS, GRID_MARGIN_OPTIONS } from '@/lib/layout';
+import {
+  CARD_GAP_PRESETS,
+  CARD_SIZE_OPTIONS,
+  GRID_MARGIN_OPTIONS,
+} from '@/lib/layout';
 import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
 import { THEMES } from '@/lib/themes';
 
@@ -107,7 +111,13 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
   );
 }
 
-export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
+export function UserAppearancePanel({
+  prefs,
+  onChange,
+  isAdmin = false,
+  advancedMode = false,
+  onToggleAdvanced,
+}) {
   const accents = [
     { id: 'zinc', label: 'Neutral Zinc', swatch: 'bg-zinc-400' },
     { id: 'emerald', label: 'Emerald', swatch: 'bg-emerald-400' },
@@ -119,6 +129,7 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
 
   const activeTheme = prefs.theme || 'dark';
   const cardSize = prefs.card_size || 'icon';
+  const cardGap = Number(prefs.card_gap) || 10;
   const gridMargin = prefs.grid_margin || 'md';
   const compact = prefs.card_density === 'compact';
   const textScale = Number(prefs.text_scale) || 1;
@@ -257,331 +268,343 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-zinc-300">Density</span>
-              <span className="font-mono text-zinc-400">{particlesCount}</span>
-            </div>
-            <input
-              type="range"
-              min={15}
-              max={140}
-              step={5}
-              value={particlesCount}
-              disabled={!particlesEnabled}
-              onChange={(e) =>
-                onChange({ particles_count: Number(e.target.value) })
-              }
-              className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
-            />
-          </div>
+        {advancedMode && (
+          <>
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-zinc-300">Density</span>
+                  <span className="font-mono text-zinc-400">
+                    {particlesCount}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={15}
+                  max={140}
+                  step={5}
+                  value={particlesCount}
+                  disabled={!particlesEnabled}
+                  onChange={(e) =>
+                    onChange({ particles_count: Number(e.target.value) })
+                  }
+                  className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
+                />
+              </div>
 
-          <div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-zinc-300">Speed</span>
-              <span className="font-mono text-zinc-400">
-                {Number(particlesSpeed).toFixed(1)}x
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0.1}
-              max={2.0}
-              step={0.1}
-              value={particlesSpeed}
-              disabled={!particlesEnabled}
-              onChange={(e) =>
-                onChange({ particles_speed: Number(e.target.value) })
-              }
-              className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
-            />
-          </div>
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-zinc-300">Speed</span>
+                  <span className="font-mono text-zinc-400">
+                    {Number(particlesSpeed).toFixed(1)}x
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.1}
+                  max={2.0}
+                  step={0.1}
+                  value={particlesSpeed}
+                  disabled={!particlesEnabled}
+                  onChange={(e) =>
+                    onChange({ particles_speed: Number(e.target.value) })
+                  }
+                  className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
+                />
+              </div>
 
-          <div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-zinc-300">Opacity</span>
-              <span className="font-mono text-zinc-400">
-                {Math.round(Number(particlesOpacity) * 100)}%
-              </span>
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-zinc-300">Opacity</span>
+                  <span className="font-mono text-zinc-400">
+                    {Math.round(Number(particlesOpacity) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1.0}
+                  step={0.05}
+                  value={particlesOpacity}
+                  disabled={!particlesEnabled}
+                  onChange={(e) =>
+                    onChange({ particles_opacity: Number(e.target.value) })
+                  }
+                  className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
+                />
+              </div>
             </div>
-            <input
-              type="range"
-              min={0.1}
-              max={1.0}
-              step={0.05}
-              value={particlesOpacity}
-              disabled={!particlesEnabled}
-              onChange={(e) =>
-                onChange({ particles_opacity: Number(e.target.value) })
-              }
-              className="mt-2 w-full accent-zinc-200 disabled:opacity-40"
-            />
-          </div>
-        </div>
 
-        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
-          <input
-            type="checkbox"
-            checked={particlesLinks}
-            disabled={!particlesEnabled}
-            onChange={(e) => onChange({ particles_links: e.target.checked })}
-            className="h-3.5 w-3.5 accent-zinc-200 disabled:opacity-40"
-          />
-          Draw connecting link lines between nearby particles
-        </label>
+            <label className="mt-4 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+              <input
+                type="checkbox"
+                checked={particlesLinks}
+                disabled={!particlesEnabled}
+                onChange={(e) =>
+                  onChange({ particles_links: e.target.checked })
+                }
+                className="h-3.5 w-3.5 accent-zinc-200 disabled:opacity-40"
+              />
+              Draw connecting link lines between nearby particles
+            </label>
+          </>
+        )}
       </div>
 
-      {/* Accent Color */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
-        <h3 className="text-sm font-semibold text-zinc-100">Accent Color</h3>
-        <p className="mt-1 text-xs text-zinc-400">
-          Subtle tab underline and search focus ring accent across your workspace.
-        </p>
+      {/* Accent Color (Advanced) */}
+      {advancedMode && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+          <h3 className="text-sm font-semibold text-zinc-100">Accent Color</h3>
+          <p className="mt-1 text-xs text-zinc-400">
+            Subtle tab underline and search focus ring accent across your workspace.
+          </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {accents.map((item) => {
-            const active = prefs.theme_accent === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onChange({ theme_accent: item.id })}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
-                  active
-                    ? 'border-zinc-400 bg-zinc-800/80'
-                    : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
-                }`}
-              >
-                <span className={`h-3.5 w-3.5 rounded-full ${item.swatch}`} />
-                <span className="text-xs font-medium text-zinc-200">
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Text & Icon Scale */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
-        <h3 className="text-sm font-semibold text-zinc-100">
-          Text &amp; Icon Scale
-        </h3>
-        <p className="mt-1 text-xs text-zinc-400">
-          Adjust typography and card icon sizing across your Portal, Bookmarks, and utility bar.
-        </p>
-
-        <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Text Scale */}
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-200">
-                Text Scale
-              </span>
-              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-                {Math.round(textScale * 100)}%
-              </span>
-            </div>
-
-            <div className="mt-3 grid grid-cols-4 gap-1.5">
-              {textPresets.map((preset) => {
-                const active = Math.abs(textScale - preset.value) < 0.02;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onChange({ text_scale: preset.value })}
-                    className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
-                      active
-                        ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                        : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <input
-              type="range"
-              aria-label="Text Scale Slider"
-              min={0.85}
-              max={1.35}
-              step={0.05}
-              value={textScale}
-              onChange={(e) => onChange({ text_scale: Number(e.target.value) })}
-              className="mt-3 w-full accent-zinc-200"
-            />
-          </div>
-
-          {/* Icon Scale */}
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-zinc-200">
-                Icon Scale
-              </span>
-              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-                {Math.round(iconScale * 100)}%
-              </span>
-            </div>
-
-            <div className="mt-3 grid grid-cols-4 gap-1.5">
-              {iconPresets.map((preset) => {
-                const active = Math.abs(iconScale - preset.value) < 0.02;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onChange({ icon_scale: preset.value })}
-                    className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
-                      active
-                        ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                        : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <input
-              type="range"
-              aria-label="Icon Scale Slider"
-              min={0.75}
-              max={1.5}
-              step={0.05}
-              value={iconScale}
-              onChange={(e) => onChange({ icon_scale: Number(e.target.value) })}
-              className="mt-3 w-full accent-zinc-200"
-            />
-          </div>
-        </div>
-
-        {/* Live Card Preview */}
-        <div className="mt-5">
-          <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-            Live Card Preview ({CARD_SIZE_OPTIONS.find((o) => o.id === cardSize)?.label || 'Icon Only'})
-          </div>
-          {cardSize === 'icon' ? (
-            (() => {
-              const previewPx = Math.max(
-                70,
-                Math.min(
-                  108,
-                  Math.round(
-                    (compact ? 74 : 82) * Math.max(textScale, iconScale)
-                  )
-                )
-              );
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {accents.map((item) => {
+              const active = prefs.theme_accent === item.id;
               return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onChange({ theme_accent: item.id })}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
+                    active
+                      ? 'border-zinc-400 bg-zinc-800/80'
+                      : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                  }`}
+                >
+                  <span className={`h-3.5 w-3.5 rounded-full ${item.swatch}`} />
+                  <span className="text-xs font-medium text-zinc-200">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Text & Icon Scale (Advanced) */}
+      {advancedMode && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+          <h3 className="text-sm font-semibold text-zinc-100">
+            Text &amp; Icon Scale
+          </h3>
+          <p className="mt-1 text-xs text-zinc-400">
+            Adjust typography and card icon sizing across your Portal, Bookmarks, and utility bar.
+          </p>
+
+          <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Text Scale */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-200">
+                  Text Scale
+                </span>
+                <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                  {Math.round(textScale * 100)}%
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-4 gap-1.5">
+                {textPresets.map((preset) => {
+                  const active = Math.abs(textScale - preset.value) < 0.02;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onChange({ text_scale: preset.value })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                        active
+                          ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                          : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <input
+                type="range"
+                aria-label="Text Scale Slider"
+                min={0.85}
+                max={1.35}
+                step={0.05}
+                value={textScale}
+                onChange={(e) => onChange({ text_scale: Number(e.target.value) })}
+                className="mt-3 w-full accent-zinc-200"
+              />
+            </div>
+
+            {/* Icon Scale */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-200">
+                  Icon Scale
+                </span>
+                <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                  {Math.round(iconScale * 100)}%
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-4 gap-1.5">
+                {iconPresets.map((preset) => {
+                  const active = Math.abs(iconScale - preset.value) < 0.02;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onChange({ icon_scale: preset.value })}
+                      className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                        active
+                          ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                          : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <input
+                type="range"
+                aria-label="Icon Scale Slider"
+                min={0.75}
+                max={1.5}
+                step={0.05}
+                value={iconScale}
+                onChange={(e) => onChange({ icon_scale: Number(e.target.value) })}
+                className="mt-3 w-full accent-zinc-200"
+              />
+            </div>
+          </div>
+
+          {/* Live Card Preview */}
+          <div className="mt-5">
+            <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              Live Card Preview ({CARD_SIZE_OPTIONS.find((o) => o.id === cardSize)?.label || 'Icon Only'})
+            </div>
+            {cardSize === 'icon' ? (
+              (() => {
+                const previewPx = Math.max(
+                  70,
+                  Math.min(
+                    108,
+                    Math.round(
+                      (compact ? 74 : 82) * Math.max(textScale, iconScale)
+                    )
+                  )
+                );
+                return (
+                  <div
+                    style={{ width: `${previewPx}px`, height: `${previewPx}px` }}
+                    className={`relative flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-zinc-800/35 bg-zinc-900/85 text-center ${
+                      compact ? 'px-1 py-1.5' : 'px-1.5 py-2'
+                    }`}
+                  >
+                    {isAdmin && prefs.show_health_dots !== false && (
+                      <span
+                        aria-hidden="true"
+                        style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
+                        className="absolute right-0 top-0 h-5 w-5 bg-red-500"
+                      />
+                    )}
+                    <AppIcon
+                      icon="di:home-assistant"
+                      name="Home Assistant"
+                      size={compact ? 'sm' : 'md'}
+                      scale={iconScale}
+                      variant="soft"
+                    />
+                    <div
+                      style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                      className="w-full truncate font-medium leading-tight text-zinc-100"
+                    >
+                      Home Assistant
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <div className={cardSize === 'large' ? 'max-w-[300px]' : 'max-w-[240px]'}>
                 <div
-                  style={{ width: `${previewPx}px`, height: `${previewPx}px` }}
-                  className={`relative flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-zinc-800/35 bg-zinc-900/85 text-center ${
-                    compact ? 'px-1 py-1.5' : 'px-1.5 py-2'
+                  className={`relative flex overflow-hidden border border-zinc-800/35 bg-zinc-900/80 ${
+                    cardSize === 'large' ? 'gap-4 rounded-2xl' : 'gap-3 rounded-xl'
+                  } ${prefs.show_descriptions !== false ? 'items-start' : 'items-center'} ${
+                    cardSize === 'large'
+                      ? compact
+                        ? 'p-4'
+                        : 'p-5'
+                      : compact
+                        ? 'p-3'
+                        : 'p-3.5'
                   }`}
                 >
                   {isAdmin && prefs.show_health_dots !== false && (
                     <span
                       aria-hidden="true"
                       style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                      className="absolute right-0 top-0 h-5 w-5 bg-red-500"
+                      className={`absolute right-0 top-0 bg-red-500 ${
+                        cardSize === 'large' ? 'h-5 w-5' : 'h-4 w-4'
+                      }`}
                     />
                   )}
                   <AppIcon
                     icon="di:home-assistant"
                     name="Home Assistant"
-                    size={compact ? 'sm' : 'md'}
+                    size={
+                      cardSize === 'large'
+                        ? compact
+                          ? 'lg'
+                          : 'xl'
+                        : compact
+                          ? 'sm'
+                          : 'md'
+                    }
                     scale={iconScale}
                     variant="soft"
                   />
-                  <div
-                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
-                    className="w-full truncate font-medium leading-tight text-zinc-100"
-                  >
-                    Home Assistant
-                  </div>
-                </div>
-              );
-            })()
-          ) : (
-            <div className={cardSize === 'large' ? 'max-w-[300px]' : 'max-w-[240px]'}>
-              <div
-                className={`relative flex overflow-hidden border border-zinc-800/35 bg-zinc-900/80 ${
-                  cardSize === 'large' ? 'gap-4 rounded-2xl' : 'gap-3 rounded-xl'
-                } ${prefs.show_descriptions !== false ? 'items-start' : 'items-center'} ${
-                  cardSize === 'large'
-                    ? compact
-                      ? 'p-4'
-                      : 'p-5'
-                    : compact
-                      ? 'p-3'
-                      : 'p-3.5'
-                }`}
-              >
-                {isAdmin && prefs.show_health_dots !== false && (
-                  <span
-                    aria-hidden="true"
-                    style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                    className={`absolute right-0 top-0 bg-red-500 ${
-                      cardSize === 'large' ? 'h-5 w-5' : 'h-4 w-4'
-                    }`}
-                  />
-                )}
-                <AppIcon
-                  icon="di:home-assistant"
-                  name="Home Assistant"
-                  size={
-                    cardSize === 'large'
-                      ? compact
-                        ? 'lg'
-                        : 'xl'
-                      : compact
-                        ? 'sm'
-                        : 'md'
-                  }
-                  scale={iconScale}
-                  variant="soft"
-                />
-                <div className="min-w-0 flex-1 pr-2">
-                  <div
-                    style={{
-                      fontSize: `${(
-                        (cardSize === 'large' ? 1 : 0.875) * textScale
-                      ).toFixed(4)}rem`,
-                    }}
-                    className={`truncate text-zinc-100 ${
-                      cardSize === 'large' ? 'font-semibold' : 'font-medium'
-                    }`}
-                  >
-                    Home Assistant
-                  </div>
-                  {prefs.show_descriptions !== false && (
-                    <p
+                  <div className="min-w-0 flex-1 pr-2">
+                    <div
                       style={{
                         fontSize: `${(
-                          (cardSize === 'large' ? 0.8125 : 0.75) * textScale
+                          (cardSize === 'large' ? 1 : 0.875) * textScale
                         ).toFixed(4)}rem`,
                       }}
-                      className={
-                        cardSize === 'large'
-                          ? 'mt-1.5 line-clamp-3 leading-relaxed text-zinc-400'
-                          : 'mt-1 truncate text-zinc-400'
-                      }
+                      className={`truncate text-zinc-100 ${
+                        cardSize === 'large' ? 'font-semibold' : 'font-medium'
+                      }`}
                     >
-                      Home automation, sensors &amp; local smart-home control dashboard
-                    </p>
-                  )}
+                      Home Assistant
+                    </div>
+                    {prefs.show_descriptions !== false && (
+                      <p
+                        style={{
+                          fontSize: `${(
+                            (cardSize === 'large' ? 0.8125 : 0.75) * textScale
+                          ).toFixed(4)}rem`,
+                        }}
+                        className={
+                          cardSize === 'large'
+                            ? 'mt-1.5 line-clamp-3 leading-relaxed text-zinc-400'
+                            : 'mt-1 truncate text-zinc-400'
+                        }
+                      >
+                        Home automation, sensors &amp; local smart-home control dashboard
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Card Size */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
@@ -646,6 +669,68 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
         </div>
       </div>
 
+      {/* Card Spacing */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-100">Card Spacing</h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Adjust the gap between cards across your Portal and Bookmarks grids.
+            </p>
+          </div>
+          <span className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-0.5 font-mono text-xs text-zinc-200">
+            {cardGap}px
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {CARD_GAP_PRESETS.map((preset) => {
+            const active = Math.abs(cardGap - preset.value) <= 1;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange({ card_gap: preset.value })}
+                className={`cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
+                  active
+                    ? 'border-zinc-400 bg-zinc-800/80 ring-1 ring-zinc-400/40'
+                    : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                }`}
+              >
+                <div className="text-xs font-medium text-zinc-100">
+                  {preset.label}
+                </div>
+                <div className="mt-0.5 font-mono text-[11px] text-zinc-400">
+                  {preset.value}px
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <input
+          type="range"
+          aria-label="Card Spacing Slider"
+          min={4}
+          max={28}
+          step={2}
+          value={cardGap}
+          onChange={(e) => onChange({ card_gap: Number(e.target.value) })}
+          className="mt-4 w-full accent-zinc-200"
+        />
+
+        {/* Subtle spacing preview */}
+        <div className="mt-3 flex items-center" style={{ gap: `${cardGap}px` }}>
+          {[0, 1, 2, 3].map((i) => (
+            <span
+              key={i}
+              className="h-5 w-5 rounded-md border border-zinc-800 bg-zinc-950"
+            />
+          ))}
+        </div>
+      </div>
+
       {/* Side Margin */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <h3 className="text-sm font-semibold text-zinc-100">Side Margin</h3>
@@ -683,40 +768,42 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
         </div>
       </div>
 
-      {/* Card Density */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
-        <h3 className="text-sm font-semibold text-zinc-100">Card Density</h3>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {[
-            {
-              id: 'comfortable',
-              label: 'Comfortable',
-              desc: 'Spacious padding and standard icons',
-            },
-            {
-              id: 'compact',
-              label: 'Compact',
-              desc: 'Tighter spacing for large app grids',
-            },
-          ].map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onChange({ card_density: opt.id })}
-              className={`cursor-pointer rounded-xl border p-4 text-left transition ${
-                prefs.card_density === opt.id
-                  ? 'border-zinc-400 bg-zinc-800/80'
-                  : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
-              }`}
-            >
-              <div className="text-sm font-medium text-zinc-100">
-                {opt.label}
-              </div>
-              <div className="mt-1 text-xs text-zinc-400">{opt.desc}</div>
-            </button>
-          ))}
+      {/* Card Density (Advanced) */}
+      {advancedMode && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+          <h3 className="text-sm font-semibold text-zinc-100">Card Density</h3>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {[
+              {
+                id: 'comfortable',
+                label: 'Comfortable',
+                desc: 'Spacious padding and standard icons',
+              },
+              {
+                id: 'compact',
+                label: 'Compact',
+                desc: 'Tighter spacing for large app grids',
+              },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChange({ card_density: opt.id })}
+                className={`cursor-pointer rounded-xl border p-4 text-left transition ${
+                  prefs.card_density === opt.id
+                    ? 'border-zinc-400 bg-zinc-800/80'
+                    : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                }`}
+              >
+                <div className="text-sm font-medium text-zinc-100">
+                  {opt.label}
+                </div>
+                <div className="mt-1 text-xs text-zinc-400">{opt.desc}</div>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Card Visibility Toggles */}
       <div className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-900/70">
@@ -751,11 +838,31 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
           </div>
         ))}
       </div>
+
+      {!advancedMode && onToggleAdvanced && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/50 px-4 py-3 text-xs text-zinc-400">
+          <span>
+            Showing Basic appearance settings · Switch to Advanced for text/icon scale, particle tuning, accent colors &amp; density.
+          </span>
+          <button
+            type="button"
+            onClick={onToggleAdvanced}
+            className="cursor-pointer font-medium text-zinc-200 underline underline-offset-4 hover:text-zinc-50"
+          >
+            Switch to Advanced
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-export function UserPageWidgetsPanel({ prefs, onChange }) {
+export function UserPageWidgetsPanel({
+  prefs,
+  onChange,
+  advancedMode = false,
+  onToggleAdvanced,
+}) {
   const [cityQuery, setCityQuery] = useState('');
   const [cities, setCities] = useState([]);
 
@@ -802,7 +909,11 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div
+          className={`mt-4 grid grid-cols-1 gap-4 ${
+            advancedMode ? 'sm:grid-cols-2' : ''
+          }`}
+        >
           <div>
             <label className="block text-xs font-medium text-zinc-300">
               Format
@@ -823,31 +934,35 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
                 </button>
               ))}
             </div>
-            <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
-              <input
-                type="checkbox"
-                checked={Boolean(prefs.clock_show_seconds)}
-                onChange={(e) =>
-                  onChange({ clock_show_seconds: e.target.checked })
-                }
-                className="h-3.5 w-3.5 accent-zinc-200"
-              />
-              Show seconds (HH:MM:SS)
-            </label>
+            {advancedMode && (
+              <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={Boolean(prefs.clock_show_seconds)}
+                  onChange={(e) =>
+                    onChange({ clock_show_seconds: e.target.checked })
+                  }
+                  className="h-3.5 w-3.5 accent-zinc-200"
+                />
+                Show seconds (HH:MM:SS)
+              </label>
+            )}
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-zinc-300">
-              Timezone Override (IANA)
-            </label>
-            <input
-              type="text"
-              value={prefs.clock_timezone || ''}
-              onChange={(e) => onChange({ clock_timezone: e.target.value })}
-              placeholder="Browser local (e.g. Europe/London)"
-              className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-600"
-            />
-          </div>
+          {advancedMode && (
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Timezone Override (IANA)
+              </label>
+              <input
+                type="text"
+                value={prefs.clock_timezone || ''}
+                onChange={(e) => onChange({ clock_timezone: e.target.value })}
+                placeholder="Browser local (e.g. Europe/London)"
+                className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-600"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -951,44 +1066,48 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="block text-xs font-medium text-zinc-300">
-                Location Name
-              </label>
-              <input
-                type="text"
-                value={prefs.weather_location || ''}
-                onChange={(e) => onChange({ weather_location: e.target.value })}
-                placeholder="London"
-                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"
-              />
+          {advancedMode && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Location Name
+                </label>
+                <input
+                  type="text"
+                  value={prefs.weather_location || ''}
+                  onChange={(e) =>
+                    onChange({ weather_location: e.target.value })
+                  }
+                  placeholder="London"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Latitude
+                </label>
+                <input
+                  type="text"
+                  value={prefs.weather_lat || ''}
+                  onChange={(e) => onChange({ weather_lat: e.target.value })}
+                  placeholder="51.5072"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Longitude
+                </label>
+                <input
+                  type="text"
+                  value={prefs.weather_lon || ''}
+                  onChange={(e) => onChange({ weather_lon: e.target.value })}
+                  placeholder="-0.1276"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-zinc-300">
-                Latitude
-              </label>
-              <input
-                type="text"
-                value={prefs.weather_lat || ''}
-                onChange={(e) => onChange({ weather_lat: e.target.value })}
-                placeholder="51.5072"
-                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-zinc-300">
-                Longitude
-              </label>
-              <input
-                type="text"
-                value={prefs.weather_lon || ''}
-                onChange={(e) => onChange({ weather_lon: e.target.value })}
-                placeholder="-0.1276"
-                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
-              />
-            </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -1020,57 +1139,59 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-medium text-zinc-300">
-              Focus Behavior
-            </label>
-            <div className="mt-2 flex gap-2">
-              {[
-                { id: 'manual', label: 'Manual (/ key)' },
-                { id: 'auto', label: 'Auto-focus on load' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onChange({ search_focus_mode: opt.id })}
-                  className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                    prefs.search_focus_mode === opt.id
-                      ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+        {advancedMode && (
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Focus Behavior
+              </label>
+              <div className="mt-2 flex gap-2">
+                {[
+                  { id: 'manual', label: 'Manual (/ key)' },
+                  { id: 'auto', label: 'Auto-focus on load' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChange({ search_focus_mode: opt.id })}
+                    className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                      prefs.search_focus_mode === opt.id
+                        ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                        : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium text-zinc-300">
-              Bar Style
-            </label>
-            <div className="mt-2 flex gap-2">
-              {[
-                { id: 'bar', label: 'Elevated Box' },
-                { id: 'minimal', label: 'Minimal Line' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onChange({ search_style: opt.id })}
-                  className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                    prefs.search_style === opt.id
-                      ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Bar Style
+              </label>
+              <div className="mt-2 flex gap-2">
+                {[
+                  { id: 'bar', label: 'Elevated Box' },
+                  { id: 'minimal', label: 'Minimal Line' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChange({ search_style: opt.id })}
+                    className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                      prefs.search_style === opt.id
+                        ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                        : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
@@ -1124,6 +1245,21 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
           )}
         </div>
       </div>
+
+      {!advancedMode && onToggleAdvanced && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/50 px-4 py-3 text-xs text-zinc-400">
+          <span>
+            Showing Basic widget settings · Switch to Advanced for seconds/timezone, manual coordinates &amp; bar style.
+          </span>
+          <button
+            type="button"
+            onClick={onToggleAdvanced}
+            className="cursor-pointer font-medium text-zinc-200 underline underline-offset-4 hover:text-zinc-50"
+          >
+            Switch to Advanced
+          </button>
+        </div>
+      )}
     </div>
   );
 }

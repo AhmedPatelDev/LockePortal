@@ -18,6 +18,13 @@ export const CARD_SIZE_OPTIONS = [
 
 export const VALID_CARD_SIZES = new Set(CARD_SIZE_OPTIONS.map((o) => o.id));
 
+export const CARD_GAP_PRESETS = [
+  { label: 'Tight', value: 6 },
+  { label: 'Default', value: 10 },
+  { label: 'Medium', value: 16 },
+  { label: 'Spacious', value: 24 },
+];
+
 export const GRID_MARGIN_OPTIONS = [
   {
     id: 'none',
@@ -65,7 +72,7 @@ export function getContainerWidthClass(margin = 'md') {
 
 export function getCardGridStyle(
   cardSize = 'icon',
-  { compact = false, textScale = 1, iconScale = 1 } = {}
+  { compact = false, textScale = 1, iconScale = 1, cardGap } = {}
 ) {
   const baseMin =
     cardSize === 'icon'
@@ -92,7 +99,13 @@ export function getCardGridStyle(
       : Math.max(0.85, Math.min(1.25, rawFactor));
   const minPx = Math.round(baseMin * factor);
 
+  const numericGap = Number(cardGap);
+  const gapPx = Number.isFinite(numericGap)
+    ? Math.max(4, Math.min(28, Math.round(numericGap)))
+    : 10;
+
   return {
     gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${minPx}px), 1fr))`,
+    gap: `${gapPx}px`,
   };
 }

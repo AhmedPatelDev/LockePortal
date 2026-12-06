@@ -56,6 +56,7 @@ export default function SettingsWorkspace({
   isBootstrap = false,
   isAdmin = false,
   initialTab = 'general',
+  initialMode = 'basic',
   initialPrefs = {},
   callbackUrl = '',
   initialOidc = {},
@@ -80,6 +81,30 @@ export default function SettingsWorkspace({
       : 'general';
 
   const [activeTab, setActiveTab] = useState(startingTab);
+  const [advancedMode, setAdvancedMode] = useState(initialMode === 'advanced');
+
+  useEffect(() => {
+    if (initialMode === 'advanced') return;
+    try {
+      if (localStorage.getItem('lp_settings_mode') === 'advanced') {
+        setAdvancedMode(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [initialMode]);
+
+  function handleSetMode(nextAdvanced) {
+    setAdvancedMode(nextAdvanced);
+    try {
+      localStorage.setItem(
+        'lp_settings_mode',
+        nextAdvanced ? 'advanced' : 'basic'
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   // User preferences state with dirty tracking for the sticky save bar
   const [savedPrefs, setSavedPrefs] = useState(initialPrefs);
@@ -197,10 +222,61 @@ export default function SettingsWorkspace({
       {/* Single-Scroll Right Control Plane Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-20 border-b border-zinc-800/90 bg-zinc-950/90 px-6 py-4 backdrop-blur-md">
-          <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
-            {currentMeta.label}
-          </h1>
-          <p className="mt-0.5 text-xs text-zinc-400">{currentMeta.subtitle}</p>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
+                {currentMeta.label}
+              </h1>
+              <p className="mt-0.5 text-xs text-zinc-400">
+                {currentMeta.subtitle}
+              </p>
+            </div>
+
+            {!isBootstrap && (
+              <div className="flex items-center gap-2.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSetMode(false)}
+                  className={`cursor-pointer text-xs font-medium transition ${
+                    !advancedMode
+                      ? 'text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-300'
+                  }`}
+                >
+                  Basic
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={advancedMode}
+                  aria-label="Toggle Advanced Settings Mode"
+                  onClick={() => handleSetMode(!advancedMode)}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition ${
+                    advancedMode
+                      ? 'border-emerald-500/60 bg-emerald-600'
+                      : 'border-zinc-700 bg-zinc-800'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+                      advancedMode ? 'translate-x-4' : 'translate-x-0.5'
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSetMode(true)}
+                  className={`cursor-pointer text-xs font-medium transition ${
+                    advancedMode
+                      ? 'text-zinc-100'
+                      : 'text-zinc-500 hover:text-zinc-300'
+                  }`}
+                >
+                  Advanced
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 px-6 py-6">
@@ -229,6 +305,8 @@ export default function SettingsWorkspace({
                 prefs={draftPrefs}
                 onChange={updateDraftPrefs}
                 isAdmin={isAdmin}
+                advancedMode={advancedMode}
+                onToggleAdvanced={() => handleSetMode(!advancedMode)}
               />
             )}
 
@@ -236,6 +314,8 @@ export default function SettingsWorkspace({
               <UserPageWidgetsPanel
                 prefs={draftPrefs}
                 onChange={updateDraftPrefs}
+                advancedMode={advancedMode}
+                onToggleAdvanced={() => handleSetMode(!advancedMode)}
               />
             )}
 
@@ -263,6 +343,7 @@ export default function SettingsWorkspace({
                 initialSystem={initialSystem}
                 callbackUrl={callbackUrl}
                 isBootstrap={isBootstrap}
+                advancedMode={advancedMode}
               />
             )}
           </div>

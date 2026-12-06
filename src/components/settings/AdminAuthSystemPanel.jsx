@@ -35,6 +35,7 @@ export default function AdminAuthSystemPanel({
   initialSystem,
   callbackUrl,
   isBootstrap,
+  advancedMode = false,
 }) {
   // OIDC state
   const [issuerUrl, setIssuerUrl] = useState(initialOidc?.issuerUrl || '');
@@ -472,7 +473,11 @@ export default function AdminAuthSystemPanel({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              advancedMode || isBootstrap ? 'sm:grid-cols-2' : ''
+            }`}
+          >
             <div>
               <label className="block text-xs font-medium text-zinc-300">
                 Admin Group
@@ -485,18 +490,20 @@ export default function AdminAuthSystemPanel({
                 className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-zinc-300">
-                Single Sign-On Scopes
-              </label>
-              <input
-                type="text"
-                value={scopes}
-                onChange={(e) => setScopes(e.target.value)}
-                placeholder="openid profile email groups"
-                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-              />
-            </div>
+            {(advancedMode || isBootstrap) && (
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Single Sign-On Scopes
+                </label>
+                <input
+                  type="text"
+                  value={scopes}
+                  onChange={(e) => setScopes(e.target.value)}
+                  placeholder="openid profile email groups"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+                />
+              </div>
+            )}
           </div>
 
           <button
@@ -688,7 +695,7 @@ export default function AdminAuthSystemPanel({
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="sm:col-span-2">
+              <div className={advancedMode ? 'sm:col-span-2' : 'sm:col-span-3'}>
                 <label className="block text-xs font-medium text-zinc-300">
                   Search Engine URL
                 </label>
@@ -699,27 +706,29 @@ export default function AdminAuthSystemPanel({
                   className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-zinc-300">
-                  Query Param &amp; Label
-                </label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    type="text"
-                    value={searchParam}
-                    onChange={(e) => setSearchParam(e.target.value)}
-                    placeholder="q"
-                    className="w-20 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
-                  />
-                  <input
-                    type="text"
-                    value={searchLabel}
-                    onChange={(e) => setSearchLabel(e.target.value)}
-                    placeholder="SearXNG"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"
-                  />
+              {advancedMode && (
+                <div>
+                  <label className="block text-xs font-medium text-zinc-300">
+                    Query Param &amp; Label
+                  </label>
+                  <div className="mt-1.5 flex gap-2">
+                    <input
+                      type="text"
+                      value={searchParam}
+                      onChange={(e) => setSearchParam(e.target.value)}
+                      placeholder="q"
+                      className="w-20 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                    />
+                    <input
+                      type="text"
+                      value={searchLabel}
+                      onChange={(e) => setSearchLabel(e.target.value)}
+                      placeholder="SearXNG"
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="border-t border-zinc-800 pt-4">
@@ -745,30 +754,34 @@ export default function AdminAuthSystemPanel({
                     </button>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300">
-                    Latitude
-                  </label>
-                  <input
-                    type="text"
-                    value={weatherLat}
-                    onChange={(e) => setWeatherLat(e.target.value)}
-                    placeholder="51.5072"
-                    className="mt-1.5 w-28 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300">
-                    Longitude
-                  </label>
-                  <input
-                    type="text"
-                    value={weatherLon}
-                    onChange={(e) => setWeatherLon(e.target.value)}
-                    placeholder="-0.1276"
-                    className="mt-1.5 w-28 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
-                  />
-                </div>
+                {advancedMode && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-zinc-300">
+                        Latitude
+                      </label>
+                      <input
+                        type="text"
+                        value={weatherLat}
+                        onChange={(e) => setWeatherLat(e.target.value)}
+                        placeholder="51.5072"
+                        className="mt-1.5 w-28 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-zinc-300">
+                        Longitude
+                      </label>
+                      <input
+                        type="text"
+                        value={weatherLon}
+                        onChange={(e) => setWeatherLon(e.target.value)}
+                        placeholder="-0.1276"
+                        className="mt-1.5 w-28 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                      />
+                    </div>
+                  </>
+                )}
                 <div>
                   <label className="block text-xs font-medium text-zinc-300">
                     Default Unit

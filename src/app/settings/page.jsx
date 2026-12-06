@@ -75,6 +75,7 @@ export default async function SettingsPage({ searchParams }) {
 
   const isAdmin = Boolean(session?.isAdmin);
   const initialTab = typeof params?.tab === 'string' ? params.tab : 'general';
+  const initialMode = params?.mode === 'advanced' ? 'advanced' : 'basic';
   const initialPrefs = session ? getUserPreferences(session.sub) : {};
 
   let adminProps = {};
@@ -124,6 +125,7 @@ export default async function SettingsPage({ searchParams }) {
         isBootstrap={isBootstrap}
         isAdmin={isAdmin}
         initialTab={isBootstrap ? 'auth' : initialTab}
+        initialMode={initialMode}
         initialPrefs={initialPrefs}
         callbackUrl={callbackUrl}
         {...adminProps}

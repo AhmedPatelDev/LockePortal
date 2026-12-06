@@ -111,6 +111,7 @@ export default function PortalView({
       {(prefs) => {
         const compact = prefs.card_density === 'compact';
         const cardSize = prefs.card_size || 'icon';
+        const cardGap = Number(prefs.card_gap) || 10;
         const showDescriptions = prefs.show_descriptions !== false;
         const showHealthDots = prefs.show_health_dots !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
@@ -121,15 +122,8 @@ export default function PortalView({
           compact,
           textScale,
           iconScale,
+          cardGap,
         });
-        const gridGapClass =
-          cardSize === 'icon'
-            ? compact
-              ? 'gap-1.5'
-              : 'gap-2'
-            : cardSize === 'large'
-              ? 'gap-3.5'
-              : 'gap-3';
 
         return (
           <div>
@@ -205,8 +199,9 @@ export default function PortalView({
 
                     <div
                       data-card-size={cardSize}
+                      data-card-gap={cardGap}
                       style={gridStyle}
-                      className={`grid ${gridGapClass}`}
+                      className="grid"
                     >
                       {items.map((app) => {
                         const health = healthMap[app.id];

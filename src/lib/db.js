@@ -16,6 +16,7 @@ export const DEFAULT_USER_PREFERENCES = {
   theme_accent: 'zinc',
   card_density: 'comfortable',
   card_size: 'icon',
+  card_gap: 10,
   grid_margin: 'md',
   show_descriptions: true,
   show_health_dots: true,
@@ -568,6 +569,13 @@ export function normalizeUserPreferences(raw = {}) {
     card_size: VALID_CARD_SIZES.has(src.card_size)
       ? src.card_size
       : DEFAULT_USER_PREFERENCES.card_size,
+    card_gap: clampNumber(
+      src.card_gap,
+      4,
+      28,
+      DEFAULT_USER_PREFERENCES.card_gap,
+      true
+    ),
     grid_margin: VALID_GRID_MARGINS.has(src.grid_margin)
       ? src.grid_margin
       : DEFAULT_USER_PREFERENCES.grid_margin,
