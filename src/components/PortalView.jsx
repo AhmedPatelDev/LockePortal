@@ -1,0 +1,261 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+import AppIcon from '@/components/AppIcon';
+import WorkspaceShell from '@/components/WorkspaceShell';
+import { buildSearchUrl } from '@/lib/search';
+
+const ACCENT_DOT = {
+  zinc: 'bg-zinc-100',
+  emerald: 'bg-emerald-400',
+  sky: 'bg-sky-400',
+  amber: 'bg-amber-400',
+  rose: 'bg-rose-400',
+  indigo: 'bg-indigo-400',
+};
+
+export default function PortalView({
+  session,
+  portalApps = [],
+  serviceApps = [],
+  initialSubSection = 'apps',
+  initialHealth = {},
+  initialPreferences = {},
+  systemSettings = {},
+}) {
+  const isAdmin = Boolean(session?.isAdmin);
+  const [subSection, setSubSection] = useState(
+    isAdmin && initialSubSection === 'services' ? 'services' : 'apps'
+  );
+  const [query, setQuery] = useState('');
+  const [healthMap, setHealthMap] = useState(initialHealth);
+
+  // Poll live health status every 15s while tab is visible
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && data?.health) {
+          setHealthMap(data.health);
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+    const timer = setInterval(poll, 15_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  const activeApps = subSection === 'services' && isAdmin ? serviceApps : portalApps;
+
+  const filteredApps = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return activeApps;
+    return activeApps.filter((app) => {
+      return (
+        app.name.toLowerCase().includes(needle) ||
+        (app.description || '').toLowerCase().includes(needle) ||
+        (app.category || '').toLowerCase().includes(needle) ||
+        (app.url || '').toLowerCase().includes(needle)
+      );
+    });
+  }, [activeApps, query]);
+
+  const categories = useMemo(() => {
+    const grouped = new Map();
+    for (const app of filteredApps) {
+      const cat = app.category || 'General';
+      if (!grouped.has(cat)) grouped.set(cat, []);
+      grouped.get(cat).push(app);
+    }
+    return Array.from(grouped.entries());
+  }, [filteredApps]);
+
+  return (
+    <WorkspaceShell
+      session={session}
+      activeTab="portal"
+      initialPreferences={initialPreferences}
+      systemSettings={systemSettings}
+      query={query}
+      onQueryChange={setQuery}
+      searchPlaceholder="Filter apps or press Enter to search {engine}..."
+      onSearchSubmit={(trimmed, engine) => {
+        if (filteredApps.length === 1) {
+          const target = filteredApps[0].url;
+          if (initialPreferences?.open_in_new_tab !== false) {
+            window.open(target, '_blank', 'noopener,noreferrer');
+          } else {
+            window.location.href = target;
+          }
+          return true;
+        }
+        const webUrl = buildSearchUrl(engine, trimmed);
+        if (webUrl) {
+          window.open(webUrl, '_blank', 'noopener,noreferrer');
+          return true;
+        }
+        return false;
+      }}
+    >
+      {(prefs) => {
+        const compact = prefs.card_density === 'compact';
+        const showDescriptions = prefs.show_descriptions !== false;
+        const showHealthDots = prefs.show_health_dots !== false;
+        const openNewTab = prefs.open_in_new_tab !== false;
+        const dotAccent = ACCENT_DOT[prefs.theme_accent] || ACCENT_DOT.zinc;
+
+        return (
+          <div>
+            {/* Admin-only APPS / SERVICES sub-switcher */}
+            {isAdmin && (
+              <div className="mb-6 flex items-center gap-5">
+                {[
+                  { id: 'apps', label: 'APPS' },
+                  { id: 'services', label: 'SERVICES' },
+                ].map((item) => {
+                  const active = subSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSubSection(item.id)}
+                      className={`relative cursor-pointer pb-2 font-mono text-[11px] font-semibold tracking-widest transition ${
+                        active
+                          ? 'text-zinc-100'
+                          : 'text-zinc-500 hover:text-zinc-300'
+                      }`}
+                    >
+                      {item.label}
+                      {active && (
+                        <span
+                          className={`absolute bottom-0 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${dotAccent}`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {categories.length === 0 ? (
+              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-10 text-center">
+                <p className="text-sm font-medium text-zinc-200">
+                  {query.trim()
+                    ? `No ${subSection === 'services' ? 'services' : 'apps'} match "${query.trim()}".`
+                    : `No ${subSection === 'services' ? 'services' : 'apps'} configured yet.`}
+                </p>
+                <p className="mt-1.5 text-xs text-zinc-400">
+                  {query.trim()
+                    ? 'Press Enter to search the web instead.'
+                    : isAdmin
+                      ? 'Open Settings -> Apps & Services to add items.'
+                      : 'Contact an administrator if you expect applications here.'}
+                </p>
+                {!query.trim() && isAdmin && (
+                  <div className="mt-5">
+                    <Link
+                      href="/settings?tab=apps"
+                      className="inline-flex items-center rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                    >
+                      Manage Apps &amp; Services
+                    </Link>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-8">
+                {categories.map(([category, items]) => (
+                  <section key={category}>
+                    <div className="mb-3 flex items-center gap-2">
+                      <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        {category}
+                      </h2>
+                      <span className="font-mono text-[11px] text-zinc-600">
+                        ({items.length})
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {items.map((app) => {
+                        const health = healthMap[app.id];
+                        const status = health?.status || 'unknown';
+                        const hasHealthCheck =
+                          app.has_health_check ||
+                          Boolean(
+                            app.health_check_url && app.health_check_url.trim()
+                          );
+
+                        const dotClass =
+                          status === 'online'
+                            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
+                            : status === 'offline'
+                              ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]'
+                              : 'bg-zinc-600';
+
+                        return (
+                          <a
+                            key={app.id}
+                            href={app.url}
+                            target={openNewTab ? '_blank' : undefined}
+                            rel={openNewTab ? 'noopener noreferrer' : undefined}
+                            className={`group relative flex items-start gap-3.5 rounded-xl border border-zinc-800/90 bg-zinc-900/75 transition hover:border-zinc-700 hover:bg-zinc-900 ${
+                              compact ? 'p-3.5' : 'p-4'
+                            }`}
+                          >
+                            <AppIcon
+                              icon={app.icon}
+                              name={app.name}
+                              size={compact ? 'sm' : 'md'}
+                            />
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <h3 className="truncate text-sm font-medium text-zinc-100 group-hover:text-white">
+                                  {app.name}
+                                </h3>
+                                {showHealthDots && hasHealthCheck && (
+                                  <span
+                                    title={
+                                      status === 'online' &&
+                                      health?.latency != null
+                                        ? `Online (${health.latency} ms)`
+                                        : health?.detail || status
+                                    }
+                                    className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
+                                  />
+                                )}
+                              </div>
+
+                              {showDescriptions && app.description && (
+                                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                                  {app.description}
+                                </p>
+                              )}
+
+                              <p className="mt-1.5 truncate font-mono text-[11px] text-zinc-500 group-hover:text-zinc-400">
+                                {app.url.replace(/^https?:\/\//i, '')}
+                              </p>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      }}
+    </WorkspaceShell>
+  );
+}

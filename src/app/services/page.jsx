@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation';
-import LauncherView from '@/components/LauncherView';
-import TopNav from '@/components/TopNav';
+import PortalView from '@/components/PortalView';
 import { canViewApp, sanitizeAppForUser } from '@/lib/auth';
 import {
   getSystemSettings,
@@ -14,30 +13,34 @@ export const dynamic = 'force-dynamic';
 
 export default async function ServicesPage() {
   const session = await getSession();
-  if (!session) {
+  if (!session || !session.isAdmin) {
     redirect('/');
   }
 
-  const rawApps = listApps({ section: 'services' }).filter((app) =>
+  const rawPortalApps = listApps({ section: 'portal' }).filter((app) =>
     canViewApp(app, session)
   );
-  const apps = rawApps.map((app) => sanitizeAppForUser(app, session.isAdmin));
-  const initialHealth = getAppHealthMap(rawApps);
+  const rawServiceApps = listApps({ section: 'services' });
+
+  const portalApps = rawPortalApps.map((app) =>
+    sanitizeAppForUser(app, session.isAdmin)
+  );
+  const serviceApps = rawServiceApps.map((app) =>
+    sanitizeAppForUser(app, session.isAdmin)
+  );
+  const initialHealth = getAppHealthMap([...rawPortalApps, ...rawServiceApps]);
   const preferences = getUserPreferences(session.sub);
   const systemSettings = getSystemSettings();
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <TopNav session={session} activeTab="services" />
-      <LauncherView
-        section="services"
-        apps={apps}
-        initialHealth={initialHealth}
-        preferences={preferences}
-        systemSettings={systemSettings}
-        username={session.username}
-        isAdmin={session.isAdmin}
-      />
-    </div>
+    <PortalView
+      session={session}
+      portalApps={portalApps}
+      serviceApps={serviceApps}
+      initialSubSection="services"
+      initialHealth={initialHealth}
+      initialPreferences={preferences}
+      systemSettings={systemSettings}
+    />
   );
 }

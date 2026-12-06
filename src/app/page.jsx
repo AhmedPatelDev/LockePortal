@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import LauncherView from '@/components/LauncherView';
 import LockIcon from '@/components/LockIcon';
-import TopNav from '@/components/TopNav';
+import PortalView from '@/components/PortalView';
 import { canViewApp, sanitizeAppForUser } from '@/lib/auth';
 import {
   getOidcConfig,
@@ -48,15 +47,14 @@ export default async function HomePage({ searchParams }) {
             </div>
             <div>
               <h1 className="text-xl font-semibold tracking-tight text-zinc-100">
-                LockePortal
+                Initial Setup Required
               </h1>
-              <p className="text-sm text-zinc-400">Initial Setup Required</p>
+              <p className="text-sm text-zinc-400">OpenID Connect Portal</p>
             </div>
           </div>
 
           <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
             <p className="text-sm leading-relaxed text-zinc-300">
-              Welcome to <span className="font-medium text-zinc-100">LockePortal</span>.
               No OpenID Connect (OIDC) provider has been configured yet. Configure your
               issuer URL, client credentials, and admin group to enable sign-in.
             </p>
@@ -84,10 +82,10 @@ export default async function HomePage({ searchParams }) {
               <LockIcon className="h-6 w-6" />
             </div>
             <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-100">
-              LockePortal
+              Sign In
             </h1>
             <p className="mt-1.5 text-sm text-zinc-400">
-              Sign in with your OpenID Connect identity provider
+              Authenticate with your OpenID Connect identity provider
             </p>
           </div>
 
@@ -119,26 +117,32 @@ export default async function HomePage({ searchParams }) {
     );
   }
 
-  const rawApps = listApps({ section: 'portal' }).filter((app) =>
+  const rawPortalApps = listApps({ section: 'portal' }).filter((app) =>
     canViewApp(app, session)
   );
-  const apps = rawApps.map((app) => sanitizeAppForUser(app, session.isAdmin));
-  const initialHealth = getAppHealthMap(rawApps);
+  const rawServiceApps = session.isAdmin
+    ? listApps({ section: 'services' })
+    : [];
+
+  const portalApps = rawPortalApps.map((app) =>
+    sanitizeAppForUser(app, session.isAdmin)
+  );
+  const serviceApps = rawServiceApps.map((app) =>
+    sanitizeAppForUser(app, session.isAdmin)
+  );
+  const initialHealth = getAppHealthMap([...rawPortalApps, ...rawServiceApps]);
   const preferences = getUserPreferences(session.sub);
   const systemSettings = getSystemSettings();
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <TopNav session={session} activeTab="portal" />
-      <LauncherView
-        section="portal"
-        apps={apps}
-        initialHealth={initialHealth}
-        preferences={preferences}
-        systemSettings={systemSettings}
-        username={session.username}
-        isAdmin={session.isAdmin}
-      />
-    </div>
+    <PortalView
+      session={session}
+      portalApps={portalApps}
+      serviceApps={serviceApps}
+      initialSubSection="apps"
+      initialHealth={initialHealth}
+      initialPreferences={preferences}
+      systemSettings={systemSettings}
+    />
   );
 }

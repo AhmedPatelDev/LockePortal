@@ -22,7 +22,7 @@ const URL_FIELD = {
   type: 'url',
   required: true,
   placeholder: 'http://192.168.1.10:8080',
-  help: 'The address LockePortal uses from the server, not the browser.',
+  help: 'The address used from the server, not the browser.',
 };
 const USERNAME_FIELD = {
   key: 'username',
@@ -1438,7 +1438,7 @@ const definitions = {
         type: 'text',
         required: true,
         placeholder: 'minecraft.example.com:25565',
-        help: 'Host and optional port. LockePortal pings the server over TCP.',
+        help: 'Host and optional port. Pinged over TCP from the server.',
       },
     ],
     metrics: [

@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import WorkspaceShell from '@/components/WorkspaceShell';
 
 function Sparkline({ samples = [], color = '#e4e4e7' }) {
-  const points = samples.length >= 2 ? samples : [samples[0] ?? 0, samples[0] ?? 0];
+  const points =
+    samples.length >= 2 ? samples : [samples[0] ?? 0, samples[0] ?? 0];
   const max = 100;
   const width = 140;
   const height = 34;
@@ -54,8 +56,14 @@ const SPAN_CLASSES = {
   4: 'md:col-span-2 xl:col-span-4',
 };
 
-export default function DashboardClient({ initialData }) {
+export default function DashboardClient({
+  session,
+  initialData,
+  initialPreferences = {},
+  systemSettings = {},
+}) {
   const [data, setData] = useState(initialData);
+  const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [dragId, setDragId] = useState(null);
@@ -94,9 +102,7 @@ export default function DashboardClient({ initialData }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: nextWidgets.map((w) => w.id) }),
       });
-    } catch {
-      // Ignore reorder save error
-    }
+    } catch {}
   }
 
   function moveWidget(index, delta) {
@@ -121,133 +127,159 @@ export default function DashboardClient({ initialData }) {
   }
 
   const widgets = data?.widgets || [];
+  const filteredWidgets = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return widgets;
+    return widgets.filter(
+      (w) =>
+        (w.title || '').toLowerCase().includes(needle) ||
+        (w.provider || '').toLowerCase().includes(needle) ||
+        (w.type || '').toLowerCase().includes(needle)
+    );
+  }, [widgets, query]);
+
   const telemetry = data?.telemetry;
   const serviceHealth = data?.serviceHealth;
   const integrations = data?.integrations || {};
 
   return (
-    <div className="mx-auto max-w-[1680px] px-4 py-8 sm:px-6">
-      <div className="mb-6 flex flex-col gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-center sm:justify-between">
+    <WorkspaceShell
+      session={session}
+      activeTab="dashboard"
+      initialPreferences={initialPreferences}
+      systemSettings={systemSettings}
+      query={query}
+      onQueryChange={setQuery}
+      searchPlaceholder="Filter widgets or press Enter to search {engine}..."
+    >
+      {() => (
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">
-            Operations Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Host telemetry, service health summary, and live integration metrics
-          </p>
-        </div>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+              Operations Dashboard · {filteredWidgets.length} widgets
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setReordering((prev) => !prev)}
-            className={
-              reordering
-                ? 'cursor-pointer rounded-lg border border-zinc-600 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100'
-                : 'cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
-            }
-          >
-            {reordering ? 'Done Reordering' : 'Reorder Layout'}
-          </button>
-
-          <button
-            type="button"
-            onClick={fetchData}
-            disabled={refreshing}
-            className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
-          >
-            {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-
-          <Link
-            href="/settings?tab=dashboard"
-            className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
-          >
-            Configure Widgets
-          </Link>
-        </div>
-      </div>
-
-      {widgets.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-10 text-center">
-          <p className="text-sm font-medium text-zinc-200">
-            All dashboard widgets are currently disabled.
-          </p>
-          <div className="mt-4">
-            <Link
-              href="/settings?tab=dashboard"
-              className="inline-flex rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
-            >
-              Open Dashboard &amp; Integrations
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {widgets.map((widget, idx) => {
-            const spanClass = SPAN_CLASSES[widget.grid_span] || SPAN_CLASSES[1];
-
-            return (
-              <div
-                key={widget.id}
-                draggable={reordering}
-                onDragStart={() => setDragId(widget.id)}
-                onDragOver={(e) => {
-                  if (reordering) e.preventDefault();
-                }}
-                onDrop={() => {
-                  if (reordering) handleDrop(widget.id);
-                }}
-                className={`rounded-2xl border bg-zinc-900/85 p-5 transition ${spanClass} ${
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setReordering((prev) => !prev)}
+                className={
                   reordering
-                    ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
-                    : 'border-zinc-800'
-                }`}
+                    ? 'cursor-pointer rounded-lg border border-zinc-600 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100'
+                    : 'cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
+                }
               >
-                {reordering && (
-                  <div className="mb-3 flex items-center justify-between border-b border-zinc-800 pb-2 text-xs text-zinc-400">
-                    <span className="font-mono">Drag or move</span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => moveWidget(idx, -1)}
-                        disabled={idx === 0}
-                        className="cursor-pointer rounded border border-zinc-700 px-2 py-0.5 text-zinc-200 disabled:opacity-40"
-                      >
-                        ←
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveWidget(idx, 1)}
-                        disabled={idx === widgets.length - 1}
-                        className="cursor-pointer rounded border border-zinc-700 px-2 py-0.5 text-zinc-200 disabled:opacity-40"
-                      >
-                        →
-                      </button>
-                    </div>
+                {reordering ? 'Done Reordering' : 'Reorder Layout'}
+              </button>
+
+              <button
+                type="button"
+                onClick={fetchData}
+                disabled={refreshing}
+                className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
+              >
+                {refreshing ? 'Refreshing...' : 'Refresh'}
+              </button>
+
+              <Link
+                href="/settings?tab=dashboard"
+                className="rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+              >
+                Configure Widgets
+              </Link>
+            </div>
+          </div>
+
+          {filteredWidgets.length === 0 ? (
+            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-10 text-center">
+              <p className="text-sm font-medium text-zinc-200">
+                {query.trim()
+                  ? `No widgets match "${query.trim()}".`
+                  : 'All dashboard widgets are currently disabled.'}
+              </p>
+              {!query.trim() && (
+                <div className="mt-4">
+                  <Link
+                    href="/settings?tab=dashboard"
+                    className="inline-flex rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                  >
+                    Open Dashboard &amp; Integrations
+                  </Link>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {filteredWidgets.map((widget, idx) => {
+                const spanClass =
+                  SPAN_CLASSES[widget.grid_span] || SPAN_CLASSES[1];
+
+                return (
+                  <div
+                    key={widget.id}
+                    draggable={reordering}
+                    onDragStart={() => setDragId(widget.id)}
+                    onDragOver={(e) => {
+                      if (reordering) e.preventDefault();
+                    }}
+                    onDrop={() => {
+                      if (reordering) handleDrop(widget.id);
+                    }}
+                    className={`rounded-2xl border bg-zinc-900/85 p-5 transition ${spanClass} ${
+                      reordering
+                        ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
+                        : 'border-zinc-800'
+                    }`}
+                  >
+                    {reordering && (
+                      <div className="mb-3 flex items-center justify-between border-b border-zinc-800 pb-2 text-xs text-zinc-400">
+                        <span className="font-mono">Drag or move</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => moveWidget(idx, -1)}
+                            disabled={idx === 0}
+                            className="cursor-pointer rounded border border-zinc-700 px-2 py-0.5 text-zinc-200 disabled:opacity-40"
+                          >
+                            ←
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveWidget(idx, 1)}
+                            disabled={idx === filteredWidgets.length - 1}
+                            className="cursor-pointer rounded border border-zinc-700 px-2 py-0.5 text-zinc-200 disabled:opacity-40"
+                          >
+                            →
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {widget.type === 'telemetry' && telemetry && (
+                      <TelemetryCard widget={widget} telemetry={telemetry} />
+                    )}
+
+                    {widget.type === 'service_health' && serviceHealth && (
+                      <ServiceHealthCard
+                        widget={widget}
+                        summary={serviceHealth}
+                      />
+                    )}
+
+                    {widget.type === 'service_integration' && (
+                      <IntegrationCard
+                        widget={widget}
+                        result={integrations[widget.id]}
+                      />
+                    )}
                   </div>
-                )}
-
-                {widget.type === 'telemetry' && telemetry && (
-                  <TelemetryCard widget={widget} telemetry={telemetry} />
-                )}
-
-                {widget.type === 'service_health' && serviceHealth && (
-                  <ServiceHealthCard widget={widget} summary={serviceHealth} />
-                )}
-
-                {widget.type === 'service_integration' && (
-                  <IntegrationCard
-                    widget={widget}
-                    result={integrations[widget.id]}
-                  />
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
-    </div>
+    </WorkspaceShell>
   );
 }
 

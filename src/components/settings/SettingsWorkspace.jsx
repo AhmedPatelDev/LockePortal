@@ -127,7 +127,7 @@ export default function SettingsWorkspace({
   const currentMeta = allTabs.find((t) => t.id === activeTab) || ADMIN_TABS[3];
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-[1680px] flex-col lg:flex-row">
+    <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1680px] flex-col lg:flex-row">
       {/* Fixed Left Navigation Sidebar */}
       <aside className="w-full shrink-0 border-b border-zinc-800/90 bg-zinc-950/60 px-4 py-6 lg:w-64 lg:border-b-0 lg:border-r lg:px-5">
         {!isBootstrap && (
@@ -190,7 +190,7 @@ export default function SettingsWorkspace({
 
       {/* Single-Scroll Right Control Plane Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-14 z-20 border-b border-zinc-800/90 bg-zinc-950/90 px-6 py-4 backdrop-blur-md">
+        <div className="sticky top-0 z-20 border-b border-zinc-800/90 bg-zinc-950/90 px-6 py-4 backdrop-blur-md">
           <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
             {currentMeta.label}
           </h1>

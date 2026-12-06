@@ -606,6 +606,56 @@ async function seedMockDatabase(appUrl, mockBase) {
       body: JSON.stringify(w),
     });
   }
+
+  // 6. Seed default weather location & personal bookmarks for ahmed
+  await fetch(`${appUrl}/api/prefs`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      weather_enabled: true,
+      weather_location: 'London, GB',
+      weather_lat: '51.5072',
+      weather_lon: '-0.1276',
+      clock_timezone: 'Europe/London',
+    }),
+  });
+
+  for (const bm of [
+    {
+      title: 'GitHub',
+      url: 'https://github.com',
+      category: 'Development',
+      description: 'Repositories, pull requests, and CI workflows',
+      icon: 'si:github',
+    },
+    {
+      title: 'Next.js Documentation',
+      url: 'https://nextjs.org/docs',
+      category: 'Documentation',
+      description: 'App Router, server components, and deployment',
+      icon: 'si:nextdotjs',
+    },
+    {
+      title: 'Caddy Docs',
+      url: 'https://caddyserver.com/docs/',
+      category: 'Documentation',
+      description: 'Caddyfile directives and Admin API reference',
+      icon: 'di:caddy',
+    },
+    {
+      title: 'Docker Hub',
+      url: 'https://hub.docker.com',
+      category: 'Reference',
+      description: 'Container images and tags',
+      icon: 'di:docker',
+    },
+  ]) {
+    await fetch(`${appUrl}/api/bookmarks`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify(bm),
+    });
+  }
 }
 
 // --- Entrypoint ---

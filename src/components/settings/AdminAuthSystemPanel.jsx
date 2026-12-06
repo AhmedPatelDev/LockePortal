@@ -209,7 +209,7 @@ export default function AdminAuthSystemPanel({
         `Imported ${data.appsCount} apps/services and ${data.widgetsCount} dashboard widgets.`
       );
     } catch {
-      setBackupErr('Selected file is not valid LockePortal backup JSON.');
+      setBackupErr('Selected file is not valid backup JSON.');
     } finally {
       setImporting(false);
       e.target.value = '';

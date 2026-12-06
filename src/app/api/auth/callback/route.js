@@ -49,9 +49,11 @@ export async function GET(request) {
 
     const prefs = getUserPreferences(user.sub);
     let landingPath = '/';
-    if (prefs.landing_tab === 'dashboard' && user.isAdmin) {
+    if (prefs.landing_tab === 'bookmarks') {
+      landingPath = '/bookmarks';
+    } else if (prefs.landing_tab === 'dashboard' && user.isAdmin) {
       landingPath = '/dashboard';
-    } else if (prefs.landing_tab === 'services') {
+    } else if (prefs.landing_tab === 'services' && user.isAdmin) {
       landingPath = '/services';
     }
 

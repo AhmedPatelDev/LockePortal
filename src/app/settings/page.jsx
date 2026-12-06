@@ -1,8 +1,8 @@
 import { headers } from 'next/headers';
 import Link from 'next/link';
 import LockIcon from '@/components/LockIcon';
+import ProfileMenu from '@/components/ProfileMenu';
 import SettingsWorkspace from '@/components/settings/SettingsWorkspace';
-import TopNav from '@/components/TopNav';
 import {
   compileCaddyfile,
   inspectCaddyfile,
@@ -51,7 +51,7 @@ export default async function SettingsPage({ searchParams }) {
           </div>
 
           <p className="mt-5 text-sm leading-relaxed text-zinc-300">
-            OIDC authentication is already configured. Sign in to manage your preferences or administer LockePortal.
+            OIDC authentication is already configured. Sign in to manage your preferences or administer the portal.
           </p>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -112,7 +112,15 @@ export default async function SettingsPage({ searchParams }) {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <TopNav session={session} activeTab="settings" />
+      <div className="mx-auto flex h-12 max-w-[1680px] items-center justify-between border-b border-zinc-800/80 px-4 sm:px-6">
+        <Link
+          href="/"
+          className="text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
+        >
+          ← Back
+        </Link>
+        {session && <ProfileMenu session={session} />}
+      </div>
       <SettingsWorkspace
         isBootstrap={isBootstrap}
         isAdmin={isAdmin}

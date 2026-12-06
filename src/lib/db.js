@@ -7,6 +7,7 @@ export const DEFAULT_CADDY_ADMIN_URL = 'http://caddy:2019';
 export const DEFAULT_CADDY_FILE_PATH = '/etc/caddy/Caddyfile';
 
 export const DEFAULT_USER_PREFERENCES = {
+  page_title: '',
   landing_tab: 'portal',
   open_in_new_tab: true,
   theme_accent: 'zinc',
@@ -15,11 +16,19 @@ export const DEFAULT_USER_PREFERENCES = {
   show_health_dots: true,
   clock_enabled: true,
   clock_format: '24h',
-  weather_enabled: false,
+  clock_show_seconds: false,
+  clock_timezone: '',
+  weather_enabled: true,
   weather_unit: 'C',
+  weather_location: '',
+  weather_lat: '',
+  weather_lon: '',
   search_enabled: true,
   search_focus_mode: 'manual',
   search_style: 'bar',
+  search_engine: 'default',
+  search_engine_url: '',
+  search_engine_param: 'q',
 };
 
 export const DEFAULT_SYSTEM_SETTINGS = {
@@ -114,6 +123,20 @@ export function getDb() {
       sort_order INTEGER NOT NULL DEFAULT 0,
       enabled INTEGER NOT NULL DEFAULT 1
     );
+
+    CREATE TABLE IF NOT EXISTS bookmarks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_sub TEXT NOT NULL,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      icon TEXT DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'General',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT,
+      updated_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_bookmarks_user_sub ON bookmarks(user_sub);
   `);
 
   // Idempotent migration for Stage 1 databases missing users.preferences_json
@@ -437,16 +460,28 @@ export function upsertUser({ sub, username, email, groups, isAdmin }) {
 }
 
 const VALID_ACCENTS = new Set(['zinc', 'emerald', 'sky', 'amber', 'rose', 'indigo']);
-const VALID_LANDING = new Set(['portal', 'services', 'dashboard']);
+const VALID_LANDING = new Set(['bookmarks', 'portal', 'services', 'dashboard']);
 const VALID_DENSITY = new Set(['compact', 'comfortable']);
 const VALID_CLOCK_FORMAT = new Set(['24h', '12h']);
 const VALID_WEATHER_UNIT = new Set(['C', 'F']);
 const VALID_FOCUS_MODE = new Set(['manual', 'auto']);
 const VALID_SEARCH_STYLE = new Set(['bar', 'minimal']);
+const VALID_SEARCH_ENGINES = new Set([
+  'default',
+  'duckduckgo',
+  'google',
+  'brave',
+  'kagi',
+  'custom',
+]);
 
 export function normalizeUserPreferences(raw = {}) {
   const src = raw && typeof raw === 'object' ? raw : {};
   return {
+    page_title:
+      typeof src.page_title === 'string'
+        ? src.page_title.trim().slice(0, 60)
+        : DEFAULT_USER_PREFERENCES.page_title,
     landing_tab: VALID_LANDING.has(src.landing_tab)
       ? src.landing_tab
       : DEFAULT_USER_PREFERENCES.landing_tab,
@@ -475,6 +510,14 @@ export function normalizeUserPreferences(raw = {}) {
     clock_format: VALID_CLOCK_FORMAT.has(src.clock_format)
       ? src.clock_format
       : DEFAULT_USER_PREFERENCES.clock_format,
+    clock_show_seconds:
+      typeof src.clock_show_seconds === 'boolean'
+        ? src.clock_show_seconds
+        : DEFAULT_USER_PREFERENCES.clock_show_seconds,
+    clock_timezone:
+      typeof src.clock_timezone === 'string'
+        ? src.clock_timezone.trim().slice(0, 80)
+        : DEFAULT_USER_PREFERENCES.clock_timezone,
     weather_enabled:
       typeof src.weather_enabled === 'boolean'
         ? src.weather_enabled
@@ -482,6 +525,18 @@ export function normalizeUserPreferences(raw = {}) {
     weather_unit: VALID_WEATHER_UNIT.has(src.weather_unit)
       ? src.weather_unit
       : DEFAULT_USER_PREFERENCES.weather_unit,
+    weather_location:
+      typeof src.weather_location === 'string'
+        ? src.weather_location.trim().slice(0, 80)
+        : DEFAULT_USER_PREFERENCES.weather_location,
+    weather_lat:
+      src.weather_lat !== undefined && src.weather_lat !== null
+        ? String(src.weather_lat).trim().slice(0, 24)
+        : DEFAULT_USER_PREFERENCES.weather_lat,
+    weather_lon:
+      src.weather_lon !== undefined && src.weather_lon !== null
+        ? String(src.weather_lon).trim().slice(0, 24)
+        : DEFAULT_USER_PREFERENCES.weather_lon,
     search_enabled:
       typeof src.search_enabled === 'boolean'
         ? src.search_enabled
@@ -492,6 +547,17 @@ export function normalizeUserPreferences(raw = {}) {
     search_style: VALID_SEARCH_STYLE.has(src.search_style)
       ? src.search_style
       : DEFAULT_USER_PREFERENCES.search_style,
+    search_engine: VALID_SEARCH_ENGINES.has(src.search_engine)
+      ? src.search_engine
+      : DEFAULT_USER_PREFERENCES.search_engine,
+    search_engine_url:
+      typeof src.search_engine_url === 'string'
+        ? src.search_engine_url.trim().slice(0, 256)
+        : DEFAULT_USER_PREFERENCES.search_engine_url,
+    search_engine_param:
+      typeof src.search_engine_param === 'string' && src.search_engine_param.trim()
+        ? src.search_engine_param.trim().slice(0, 40)
+        : DEFAULT_USER_PREFERENCES.search_engine_param,
   };
 }
 
@@ -1053,4 +1119,165 @@ export function importBackupData(payload) {
     appsCount: listApps().length,
     widgetsCount: listDashboardWidgets().length,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Per-User Bookmarks
+// ---------------------------------------------------------------------------
+
+function formatBookmarkRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    user_sub: row.user_sub,
+    title: row.title,
+    url: row.url,
+    description: row.description || '',
+    icon: row.icon || '',
+    category: row.category || 'General',
+    sort_order: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
+    created_at: row.created_at || null,
+    updated_at: row.updated_at || null,
+  };
+}
+
+export function listBookmarksByUser(userSub) {
+  if (!userSub) return [];
+  const db = getDb();
+  return db
+    .prepare(
+      'SELECT * FROM bookmarks WHERE user_sub = ? ORDER BY sort_order ASC, id ASC'
+    )
+    .all(userSub)
+    .map(formatBookmarkRow);
+}
+
+export function getBookmarkById(id, userSub) {
+  if (!userSub) return null;
+  const db = getDb();
+  const row = db
+    .prepare('SELECT * FROM bookmarks WHERE id = ? AND user_sub = ?')
+    .get(Number(id), userSub);
+  return formatBookmarkRow(row);
+}
+
+export function createBookmark(userSub, input = {}) {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const maxRow = db
+    .prepare(
+      'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM bookmarks WHERE user_sub = ?'
+    )
+    .get(userSub);
+  const sortOrder =
+    input.sort_order !== undefined && Number.isFinite(Number(input.sort_order))
+      ? Number(input.sort_order)
+      : (maxRow?.max_order ?? -1) + 1;
+
+  const info = db
+    .prepare(
+      `INSERT INTO bookmarks (
+        user_sub, title, url, description, icon, category, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      userSub,
+      String(input.title || '').trim(),
+      String(input.url || '').trim(),
+      String(input.description || '').trim(),
+      String(input.icon || '').trim(),
+      String(input.category || 'General').trim() || 'General',
+      sortOrder,
+      now,
+      now
+    );
+
+  return getBookmarkById(info.lastInsertRowid, userSub);
+}
+
+export function updateBookmark(id, userSub, patch = {}) {
+  const existing = getBookmarkById(id, userSub);
+  if (!existing) return null;
+
+  const next = {
+    title:
+      patch.title !== undefined ? String(patch.title).trim() : existing.title,
+    url: patch.url !== undefined ? String(patch.url).trim() : existing.url,
+    description:
+      patch.description !== undefined
+        ? String(patch.description).trim()
+        : existing.description,
+    icon: patch.icon !== undefined ? String(patch.icon).trim() : existing.icon,
+    category:
+      patch.category !== undefined
+        ? String(patch.category).trim() || 'General'
+        : existing.category,
+    sort_order:
+      patch.sort_order !== undefined && Number.isFinite(Number(patch.sort_order))
+        ? Number(patch.sort_order)
+        : existing.sort_order,
+  };
+
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(
+    `UPDATE bookmarks SET
+      title = ?, url = ?, description = ?, icon = ?, category = ?, sort_order = ?, updated_at = ?
+     WHERE id = ? AND user_sub = ?`
+  ).run(
+    next.title,
+    next.url,
+    next.description,
+    next.icon,
+    next.category,
+    next.sort_order,
+    now,
+    existing.id,
+    userSub
+  );
+
+  return getBookmarkById(existing.id, userSub);
+}
+
+export function deleteBookmark(id, userSub) {
+  const existing = getBookmarkById(id, userSub);
+  if (!existing) return null;
+  const db = getDb();
+  db.prepare('DELETE FROM bookmarks WHERE id = ? AND user_sub = ?').run(
+    existing.id,
+    userSub
+  );
+  return existing;
+}
+
+export function reorderBookmarks(userSub, orderedIds = []) {
+  if (!userSub || !Array.isArray(orderedIds)) {
+    return listBookmarksByUser(userSub);
+  }
+  const db = getDb();
+  const stmt = db.prepare(
+    'UPDATE bookmarks SET sort_order = ? WHERE id = ? AND user_sub = ?'
+  );
+  const tx = db.transaction(() => {
+    orderedIds.forEach((id, index) => {
+      const numericId = Number(id);
+      if (Number.isInteger(numericId) && numericId > 0) {
+        stmt.run(index, numericId, userSub);
+      }
+    });
+  });
+  tx();
+  return listBookmarksByUser(userSub);
+}
+
+export function renameBookmarkCategory(userSub, oldCategory, newCategory) {
+  if (!userSub) return [];
+  const from = String(oldCategory || '').trim();
+  const to = String(newCategory || '').trim() || 'General';
+  if (!from || from === to) return listBookmarksByUser(userSub);
+  const db = getDb();
+  db.prepare(
+    'UPDATE bookmarks SET category = ?, updated_at = ? WHERE user_sub = ? AND category = ?'
+  ).run(to, new Date().toISOString(), userSub, from);
+  return listBookmarksByUser(userSub);
 }

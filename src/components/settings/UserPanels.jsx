@@ -1,5 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
+
 export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
   return (
     <div className="space-y-6">
@@ -8,13 +11,17 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
           Default Landing View
         </h3>
         <p className="mt-1 text-xs text-zinc-400">
-          Choose which workspace LockePortal opens right after OIDC sign-in.
+          Choose which tab opens immediately after OIDC sign-in.
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
-            { id: 'portal', label: 'Portal', desc: 'Primary apps launcher' },
-            { id: 'services', label: 'Services', desc: 'Infrastructure & tools' },
+            {
+              id: 'bookmarks',
+              label: 'Bookmarks',
+              desc: 'Personal external links',
+            },
+            { id: 'portal', label: 'Portal', desc: 'Self-hosted apps' },
             ...(isAdmin
               ? [
                   {
@@ -48,13 +55,28 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
       </div>
 
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <h3 className="text-sm font-semibold text-zinc-100">Browser Tab Title</h3>
+        <p className="mt-1 text-xs text-zinc-400">
+          Custom browser tab title for your workspace (defaults to &quot;Home&quot;).
+        </p>
+        <input
+          type="text"
+          value={prefs.page_title || ''}
+          onChange={(e) => onChange({ page_title: e.target.value })}
+          placeholder="Home"
+          maxLength={60}
+          className="mt-3 w-full max-w-sm rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
+        />
+      </div>
+
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">
               Open Links in New Tab
             </h3>
             <p className="mt-1 text-xs text-zinc-400">
-              Launch Portal and Services cards in a new browser tab.
+              Launch Portal, Services, and Bookmarks cards in a new browser tab.
             </p>
           </div>
           <button
@@ -97,7 +119,7 @@ export function UserAppearancePanel({ prefs, onChange }) {
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <h3 className="text-sm font-semibold text-zinc-100">Accent Color</h3>
         <p className="mt-1 text-xs text-zinc-400">
-          Subtle focus ring and badge accent across your Portal &amp; Services views.
+          Subtle tab underline and search focus ring accent across your workspace.
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -163,12 +185,12 @@ export function UserAppearancePanel({ prefs, onChange }) {
           {
             key: 'show_descriptions',
             title: 'Show Card Descriptions',
-            desc: 'Display short service descriptions under each title.',
+            desc: 'Display short descriptions under each card title.',
           },
           {
             key: 'show_health_dots',
             title: 'Show Live Health Dots',
-            desc: 'Render online/offline status indicators on monitored cards.',
+            desc: 'Render online/offline status indicators on monitored Portal apps.',
           },
         ].map((item) => (
           <div
@@ -206,6 +228,22 @@ export function UserAppearancePanel({ prefs, onChange }) {
 }
 
 export function UserPageWidgetsPanel({ prefs, onChange }) {
+  const [cityQuery, setCityQuery] = useState('');
+  const [cities, setCities] = useState([]);
+
+  async function lookupCity() {
+    if (!cityQuery.trim()) return;
+    try {
+      const res = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityQuery.trim())}&count=5&format=json`
+      );
+      const data = await res.json();
+      setCities(Array.isArray(data?.results) ? data.results : []);
+    } catch {
+      setCities([]);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Clock */}
@@ -214,7 +252,7 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">Clock</h3>
             <p className="mt-1 text-xs text-zinc-400">
-              Show current local time in the Portal and Services header.
+              Show live time and date on the left side of the top utility bar.
             </p>
           </div>
           <button
@@ -236,31 +274,64 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
           </button>
         </div>
 
-        <div className="mt-4 flex gap-3">
-          {['24h', '12h'].map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              onClick={() => onChange({ clock_format: fmt })}
-              className={`cursor-pointer rounded-xl border px-4 py-2 font-mono text-xs font-medium transition ${
-                prefs.clock_format === fmt
-                  ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                  : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
-              }`}
-            >
-              {fmt === '24h' ? '24-hour' : '12-hour'}
-            </button>
-          ))}
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Format
+            </label>
+            <div className="mt-2 flex gap-2">
+              {['24h', '12h'].map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => onChange({ clock_format: fmt })}
+                  className={`flex-1 cursor-pointer rounded-xl border py-2 font-mono text-xs font-medium transition ${
+                    prefs.clock_format === fmt
+                      ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                      : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
+                  }`}
+                >
+                  {fmt === '24h' ? '24-hour' : '12-hour'}
+                </button>
+              ))}
+            </div>
+            <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+              <input
+                type="checkbox"
+                checked={Boolean(prefs.clock_show_seconds)}
+                onChange={(e) =>
+                  onChange({ clock_show_seconds: e.target.checked })
+                }
+                className="h-3.5 w-3.5 accent-zinc-200"
+              />
+              Show seconds (HH:MM:SS)
+            </label>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Timezone Override (IANA)
+            </label>
+            <input
+              type="text"
+              value={prefs.clock_timezone || ''}
+              onChange={(e) => onChange({ clock_timezone: e.target.value })}
+              placeholder="Browser local (e.g. Europe/London)"
+              className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-600"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Weather */}
+      {/* Weather & Location */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-100">Weather</h3>
+            <h3 className="text-sm font-semibold text-zinc-100">
+              Weather &amp; Location
+            </h3>
             <p className="mt-1 text-xs text-zinc-400">
-              Display local weather conditions when coordinates are configured in Admin -&gt; Auth &amp; System.
+              Display local temperature and conditions on the right side of the top utility bar.
             </p>
           </div>
           <button
@@ -284,34 +355,122 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
           </button>
         </div>
 
-        <div className="mt-4 flex gap-3">
-          {[
-            { id: 'C', label: 'Celsius (°C)' },
-            { id: 'F', label: 'Fahrenheit (°F)' },
-          ].map((u) => (
-            <button
-              key={u.id}
-              type="button"
-              onClick={() => onChange({ weather_unit: u.id })}
-              className={`cursor-pointer rounded-xl border px-4 py-2 text-xs font-medium transition ${
-                prefs.weather_unit === u.id
-                  ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                  : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
-              }`}
-            >
-              {u.label}
-            </button>
-          ))}
+        <div className="mt-4 space-y-4">
+          <div className="flex gap-3">
+            {[
+              { id: 'C', label: 'Celsius (°C)' },
+              { id: 'F', label: 'Fahrenheit (°F)' },
+            ].map((u) => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => onChange({ weather_unit: u.id })}
+                className={`cursor-pointer rounded-xl border px-4 py-2 text-xs font-medium transition ${
+                  prefs.weather_unit === u.id
+                    ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                    : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700'
+                }`}
+              >
+                {u.label}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Find City
+            </label>
+            <div className="mt-1.5 flex max-w-md gap-2">
+              <input
+                type="text"
+                value={cityQuery}
+                onChange={(e) => setCityQuery(e.target.value)}
+                placeholder="Search city name..."
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={lookupCity}
+                className="cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+              >
+                Find
+              </button>
+            </div>
+            {cities.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {cities.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      onChange({
+                        weather_location: c.country_code
+                          ? `${c.name}, ${c.country_code}`
+                          : c.name,
+                        weather_lat: String(c.latitude),
+                        weather_lon: String(c.longitude),
+                        ...(c.timezone ? { clock_timezone: c.timezone } : {}),
+                      });
+                      setCities([]);
+                    }}
+                    className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-300 hover:border-zinc-600"
+                  >
+                    {c.name}
+                    {c.country ? `, ${c.country}` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Location Name
+              </label>
+              <input
+                type="text"
+                value={prefs.weather_location || ''}
+                onChange={(e) => onChange({ weather_location: e.target.value })}
+                placeholder="London"
+                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Latitude
+              </label>
+              <input
+                type="text"
+                value={prefs.weather_lat || ''}
+                onChange={(e) => onChange({ weather_lat: e.target.value })}
+                placeholder="51.5072"
+                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Longitude
+              </label>
+              <input
+                type="text"
+                value={prefs.weather_lon || ''}
+                onChange={(e) => onChange({ weather_lon: e.target.value })}
+                placeholder="-0.1276"
+                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Search */}
+      {/* Search Bar */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">Search Bar</h3>
             <p className="mt-1 text-xs text-zinc-400">
-              Filter Portal &amp; Services cards or press Enter to search the web.
+              Centered filter input that falls back to your chosen web search engine on Enter.
             </p>
           </div>
           <button
@@ -383,6 +542,58 @@ export function UserPageWidgetsPanel({ prefs, onChange }) {
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Web Search Engine
+            </label>
+            <select
+              value={prefs.search_engine || 'default'}
+              onChange={(e) => onChange({ search_engine: e.target.value })}
+              className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100"
+            >
+              {SEARCH_ENGINE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {prefs.search_engine === 'custom' && (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Custom Search URL
+                </label>
+                <input
+                  type="url"
+                  value={prefs.search_engine_url || ''}
+                  onChange={(e) =>
+                    onChange({ search_engine_url: e.target.value })
+                  }
+                  placeholder="https://searx.example.com/search"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Query Param
+                </label>
+                <input
+                  type="text"
+                  value={prefs.search_engine_param || 'q'}
+                  onChange={(e) =>
+                    onChange({ search_engine_param: e.target.value })
+                  }
+                  placeholder="q"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

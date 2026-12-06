@@ -1,8 +1,8 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'LockePortal',
-  description: 'Self-hosted OIDC Authentication & Control Plane Portal',
+  title: 'Home',
+  description: 'Personal workspace and application portal',
   icons: {
     icon: '/favicon.svg',
   },

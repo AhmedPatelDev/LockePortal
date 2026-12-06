@@ -39,6 +39,7 @@ export async function requireAdmin() {
 export function canViewApp(app, session) {
   if (!session) return false;
   if (session.isAdmin) return true;
+  if (app?.section === 'services') return false;
   const allowed = Array.isArray(app?.allowed_groups) ? app.allowed_groups : [];
   if (allowed.length === 0) return true;
   const userGroups = Array.isArray(session.groups) ? session.groups : [];
