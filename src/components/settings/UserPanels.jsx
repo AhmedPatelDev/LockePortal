@@ -119,7 +119,6 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
 
   const activeTheme = prefs.theme || 'dark';
   const cardSize = prefs.card_size || 'medium';
-  const cardsPerRow = Number(prefs.cards_per_row) || 4;
   const gridMargin = prefs.grid_margin || 'md';
   const compact = prefs.card_density === 'compact';
   const textScale = Number(prefs.text_scale) || 1;
@@ -631,96 +630,40 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
         </div>
       </div>
 
-      {/* Margin & Cards Per Row */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 space-y-6">
-        <div>
-          <h3 className="text-sm font-semibold text-zinc-100">
-            Margin &amp; Cards Per Row
-          </h3>
-          <p className="mt-1 text-xs text-zinc-400">
-            Control maximum horizontal cards per row on desktop and the outer viewport margin. Grids adapt automatically on smaller screens.
-          </p>
-        </div>
+      {/* Side Margin */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <h3 className="text-sm font-semibold text-zinc-100">Side Margin</h3>
+        <p className="mt-1 text-xs text-zinc-400">
+          Control horizontal space on the sides of the portal. Cards automatically fill each row based on your chosen card size and available width.
+        </p>
 
-        {/* Max Cards Per Row */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-semibold text-zinc-200">
-                Max Cards Per Row
-              </div>
-              <div className="mt-0.5 text-[11px] text-zinc-400">
-                Desktop column cap (2 to 10 cards across)
-              </div>
-            </div>
-            <span className="rounded border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 font-mono text-xs text-zinc-200">
-              {cardsPerRow} / row
-            </span>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {[2, 3, 4, 5, 6, 8, 10].map((cols) => {
-              const active = cardsPerRow === cols;
-              return (
-                <button
-                  key={cols}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onChange({ cards_per_row: cols })}
-                  className={`cursor-pointer rounded-lg border px-3 py-1 font-mono text-xs font-medium transition ${
-                    active
-                      ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                      : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
-                  }`}
-                >
-                  {cols}
-                </button>
-              );
-            })}
-          </div>
-
-          <input
-            type="range"
-            aria-label="Cards Per Row Slider"
-            min={2}
-            max={10}
-            step={1}
-            value={cardsPerRow}
-            onChange={(e) => onChange({ cards_per_row: Number(e.target.value) })}
-            className="mt-3 w-full accent-zinc-200"
-          />
-        </div>
-
-        {/* Horizontal Margin / Container Width */}
-        <div>
-          <div className="mb-3 text-xs font-semibold text-zinc-200">
-            Horizontal Margin
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            {GRID_MARGIN_OPTIONS.map((opt) => {
-              const active = gridMargin === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onChange({ grid_margin: opt.id })}
-                  className={`cursor-pointer rounded-xl border p-3 text-left transition ${
-                    active
-                      ? 'border-zinc-400 bg-zinc-800/80'
-                      : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
-                  }`}
-                >
-                  <div className="text-xs font-semibold text-zinc-100">
-                    {opt.label}
-                  </div>
-                  <div className="mt-1 text-[11px] text-zinc-400">
-                    {opt.desc}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+          {GRID_MARGIN_OPTIONS.map((opt) => {
+            const active = gridMargin === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange({ grid_margin: opt.id })}
+                className={`cursor-pointer rounded-xl border p-3 text-left transition ${
+                  active
+                    ? 'border-zinc-400 bg-zinc-800/80 ring-1 ring-zinc-400/40'
+                    : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
+                }`}
+              >
+                <div className="mb-2.5 flex h-3 w-full items-center justify-center rounded border border-zinc-800 bg-zinc-950 px-0.5">
+                  <span className={`h-1.5 rounded-xs bg-zinc-400 ${opt.barWidth}`} />
+                </div>
+                <div className="text-xs font-semibold text-zinc-100">
+                  {opt.label}
+                </div>
+                <div className="mt-1 text-[11px] text-zinc-400">
+                  {opt.desc}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
 import WorkspaceShell from '@/components/WorkspaceShell';
-import { getGridColsClass } from '@/lib/layout';
+import { getCardGridStyle } from '@/lib/layout';
 import { buildSearchUrl } from '@/lib/search';
 
 const ACCENT_DOT = {
@@ -111,14 +111,17 @@ export default function PortalView({
       {(prefs) => {
         const compact = prefs.card_density === 'compact';
         const cardSize = prefs.card_size || 'medium';
-        const cardsPerRow = Number(prefs.cards_per_row) || 4;
         const showDescriptions = prefs.show_descriptions !== false;
         const showHealthDots = prefs.show_health_dots !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
         const textScale = Number(prefs.text_scale) || 1;
         const iconScale = Number(prefs.icon_scale) || 1;
         const dotAccent = ACCENT_DOT[prefs.theme_accent] || ACCENT_DOT.zinc;
-        const gridColsClass = getGridColsClass(cardsPerRow, cardSize);
+        const gridStyle = getCardGridStyle(cardSize, {
+          compact,
+          textScale,
+          iconScale,
+        });
         const gridGapClass =
           cardSize === 'icon'
             ? 'gap-3'
@@ -206,8 +209,8 @@ export default function PortalView({
 
                     <div
                       data-card-size={cardSize}
-                      data-cards-per-row={cardsPerRow}
-                      className={`grid ${gridGapClass} ${gridColsClass}`}
+                      style={gridStyle}
+                      className={`grid ${gridGapClass}`}
                     >
                       {items.map((app) => {
                         const health = healthMap[app.id];
