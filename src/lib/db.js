@@ -20,6 +20,7 @@ export const DEFAULT_USER_PREFERENCES = {
   grid_margin: 'md',
   show_descriptions: true,
   show_health_dots: true,
+  ui_scale: 1,
   text_scale: 1,
   icon_scale: 1,
   particles_enabled: true,
@@ -587,6 +588,12 @@ export function normalizeUserPreferences(raw = {}) {
       typeof src.show_health_dots === 'boolean'
         ? src.show_health_dots
         : DEFAULT_USER_PREFERENCES.show_health_dots,
+    ui_scale: clampNumber(
+      src.ui_scale,
+      0.85,
+      1.35,
+      DEFAULT_USER_PREFERENCES.ui_scale
+    ),
     text_scale: clampNumber(
       src.text_scale,
       0.85,

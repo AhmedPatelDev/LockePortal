@@ -34,9 +34,13 @@ export default function WorkspaceShell({
   }, [preferences?.theme]);
 
   const gridMargin = preferences?.grid_margin || 'md';
+  const uiScale = Number(preferences?.ui_scale) || 1;
 
   return (
-    <div className="relative min-h-screen bg-zinc-950 text-zinc-100">
+    <div
+      data-ui-scale={uiScale}
+      className="relative min-h-screen bg-zinc-950 text-zinc-100"
+    >
       <ParticleBackground
         enabled={preferences?.particles_enabled !== false}
         count={preferences?.particles_count ?? 60}
@@ -65,14 +69,14 @@ export default function WorkspaceShell({
           activeTab={activeTab}
           isAdmin={Boolean(session?.isAdmin)}
           accent={preferences?.theme_accent || 'zinc'}
-          textScale={preferences?.text_scale ?? 1}
+          uiScale={uiScale}
         />
 
         <main className="mt-7">{children(preferences)}</main>
       </div>
 
       {/* Floating bottom-right profile menu */}
-      <ProfileMenu session={session} />
+      <ProfileMenu session={session} uiScale={uiScale} />
     </div>
   );
 }

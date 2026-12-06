@@ -219,6 +219,7 @@ export default function BookmarksView({
         const cardGap = Number(prefs.card_gap) || 10;
         const showDescriptions = prefs.show_descriptions !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
+        const uiScale = Number(prefs.ui_scale) || 1;
         const textScale = Number(prefs.text_scale) || 1;
         const iconScale = Number(prefs.icon_scale) || 1;
         const gridStyle = getCardGridStyle(cardSize, {
@@ -232,7 +233,10 @@ export default function BookmarksView({
           <div>
             {/* Compact user action row */}
             <div className="mb-6 flex items-center justify-between gap-3">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+              <div
+                style={{ fontSize: `${(0.6875 * uiScale).toFixed(4)}rem` }}
+                className="font-mono uppercase tracking-wider text-zinc-500"
+              >
                 Personal Bookmarks · {bookmarks.length}
               </div>
 
@@ -241,10 +245,11 @@ export default function BookmarksView({
                   <button
                     type="button"
                     onClick={() => setReordering((prev) => !prev)}
+                    style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
                     className={
                       reordering
-                        ? 'cursor-pointer rounded-lg border border-zinc-600 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100'
-                        : 'cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
+                        ? 'cursor-pointer rounded-lg border border-zinc-600 bg-zinc-800 px-3 py-1.5 font-medium text-zinc-100'
+                        : 'cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
                     }
                   >
                     {reordering ? 'Done' : 'Reorder'}
@@ -254,7 +259,8 @@ export default function BookmarksView({
                 <button
                   type="button"
                   onClick={openNewModal}
-                  className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                  style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
+                  className="cursor-pointer rounded-lg bg-zinc-100 px-3 py-1.5 font-semibold text-zinc-950 transition hover:bg-zinc-200"
                 >
                   + Add Bookmark
                 </button>
@@ -291,7 +297,7 @@ export default function BookmarksView({
                   <section key={cat}>
                     <div className="mb-3 flex items-center">
                       <h2
-                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
+                        style={{ fontSize: `${(0.6875 * uiScale).toFixed(4)}rem` }}
                         className="font-mono font-semibold uppercase tracking-wider text-zinc-400"
                       >
                         {cat}

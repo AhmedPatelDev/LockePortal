@@ -152,9 +152,14 @@ export default function DashboardClient({
       onQueryChange={setQuery}
       searchPlaceholder="Filter widgets or press Enter to search {engine}..."
     >
-      {() => (
-        <div>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      {(prefs) => {
+        const uiScale = Number(prefs?.ui_scale) || 1;
+        return (
+          <div
+            data-ui-scale={uiScale}
+            style={uiScale !== 1 ? { zoom: uiScale } : undefined}
+          >
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
               Operations Dashboard · {filteredWidgets.length} widgets
             </div>
@@ -277,8 +282,9 @@ export default function DashboardClient({
               })}
             </div>
           )}
-        </div>
-      )}
+          </div>
+        );
+      }}
     </WorkspaceShell>
   );
 }

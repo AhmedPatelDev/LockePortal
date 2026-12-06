@@ -115,6 +115,7 @@ export default function PortalView({
         const showDescriptions = prefs.show_descriptions !== false;
         const showHealthDots = prefs.show_health_dots !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
+        const uiScale = Number(prefs.ui_scale) || 1;
         const textScale = Number(prefs.text_scale) || 1;
         const iconScale = Number(prefs.icon_scale) || 1;
         const dotAccent = ACCENT_DOT[prefs.theme_accent] || ACCENT_DOT.zinc;
@@ -140,7 +141,7 @@ export default function PortalView({
                       key={item.id}
                       type="button"
                       onClick={() => setSubSection(item.id)}
-                      style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                      style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
                       className={`relative cursor-pointer pb-2 font-mono font-semibold tracking-widest transition ${
                         active
                           ? 'text-zinc-100'
@@ -161,12 +162,18 @@ export default function PortalView({
 
             {categories.length === 0 ? (
               <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-10 text-center">
-                <p className="text-sm font-medium text-zinc-200">
+                <p
+                  style={{ fontSize: `${(0.875 * uiScale).toFixed(4)}rem` }}
+                  className="font-medium text-zinc-200"
+                >
                   {query.trim()
                     ? `No ${subSection === 'services' ? 'services' : 'apps'} match "${query.trim()}".`
                     : `No ${subSection === 'services' ? 'services' : 'apps'} configured yet.`}
                 </p>
-                <p className="mt-1.5 text-xs text-zinc-400">
+                <p
+                  style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
+                  className="mt-1.5 text-zinc-400"
+                >
                   {query.trim()
                     ? 'Press Enter to search the web instead.'
                     : isAdmin
@@ -190,7 +197,7 @@ export default function PortalView({
                   <section key={category}>
                     <div className="mb-3 flex items-center">
                       <h2
-                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
+                        style={{ fontSize: `${(0.6875 * uiScale).toFixed(4)}rem` }}
                         className="font-mono font-semibold uppercase tracking-wider text-zinc-400"
                       >
                         {category}

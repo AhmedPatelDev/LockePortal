@@ -132,6 +132,7 @@ export function UserAppearancePanel({
   const cardGap = Number(prefs.card_gap) || 10;
   const gridMargin = prefs.grid_margin || 'md';
   const compact = prefs.card_density === 'compact';
+  const uiScale = Number(prefs.ui_scale) || 1;
   const textScale = Number(prefs.text_scale) || 1;
   const iconScale = Number(prefs.icon_scale) || 1;
   const particlesEnabled = prefs.particles_enabled !== false;
@@ -384,14 +385,14 @@ export function UserAppearancePanel({
         </div>
       )}
 
-      {/* Text & Icon Scale (Advanced) */}
+      {/* Card Text & Icon Scale (Advanced) */}
       {advancedMode && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
           <h3 className="text-sm font-semibold text-zinc-100">
-            Text &amp; Icon Scale
+            Card Text &amp; Icon Scale
           </h3>
           <p className="mt-1 text-xs text-zinc-400">
-            Adjust typography and card icon sizing across your Portal, Bookmarks, and utility bar.
+            Adjust typography and icon sizing inside your app and bookmark cards only.
           </p>
 
           <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -765,6 +766,75 @@ export function UserAppearancePanel({
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* UI Scale (Widgets & Chrome Only) */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-100">UI Scale</h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Scale widgets, top utility bar, navigation tabs, category headers, and dashboard UI without changing your app cards.
+            </p>
+          </div>
+          <span className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-0.5 font-mono text-xs text-zinc-200">
+            {Math.round(uiScale * 100)}%
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          {textPresets.map((preset) => {
+            const active = Math.abs(uiScale - preset.value) < 0.02;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange({ ui_scale: preset.value })}
+                className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                  active
+                    ? 'border-zinc-400 bg-zinc-800/80 text-zinc-100 ring-1 ring-zinc-400/40'
+                    : 'border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <input
+          type="range"
+          aria-label="UI Scale Slider"
+          min={0.85}
+          max={1.35}
+          step={0.05}
+          value={uiScale}
+          onChange={(e) => onChange({ ui_scale: Number(e.target.value) })}
+          className="mt-4 w-full accent-zinc-200"
+        />
+
+        {/* Compact UI chrome preview strip */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/70 px-3.5 py-2.5">
+          <span
+            style={{ fontSize: `${(0.95 * uiScale).toFixed(4)}rem` }}
+            className="font-mono font-semibold tabular-nums text-zinc-200"
+          >
+            09:41
+          </span>
+          <span
+            style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
+            className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1 text-zinc-400"
+          >
+            Search…
+          </span>
+          <span
+            style={{ fontSize: `${(0.8 * uiScale).toFixed(4)}rem` }}
+            className="font-medium text-zinc-200 underline decoration-zinc-400 underline-offset-4"
+          >
+            Portal
+          </span>
         </div>
       </div>
 

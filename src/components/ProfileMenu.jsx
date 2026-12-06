@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-export default function ProfileMenu({ session }) {
+export default function ProfileMenu({ session, uiScale = 1 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
+  const scale = Number(uiScale) || 1;
 
   useEffect(() => {
     function handlePointerDown(e) {
@@ -26,6 +27,10 @@ export default function ProfileMenu({ session }) {
 
   if (!session) return null;
 
+  const buttonPx = Math.round(40 * scale);
+  const iconPx = Math.round(16 * scale);
+  const menuFontStyle = { fontSize: `${(0.75 * scale).toFixed(4)}rem` };
+
   return (
     <div ref={containerRef} className="fixed bottom-5 right-5 z-40">
       {open && (
@@ -34,7 +39,10 @@ export default function ProfileMenu({ session }) {
           className="absolute bottom-full right-0 mb-2.5 w-52 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2 border-b border-zinc-800/90 px-3 py-2">
-            <span className="truncate text-xs font-medium text-zinc-100">
+            <span
+              style={menuFontStyle}
+              className="truncate font-medium text-zinc-100"
+            >
               {session.username}
             </span>
             {session.isAdmin && (
@@ -49,7 +57,8 @@ export default function ProfileMenu({ session }) {
               href="/settings"
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center rounded-lg px-3 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100"
+              style={menuFontStyle}
+              className="flex w-full items-center rounded-lg px-3 py-2 font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100"
             >
               Settings
             </Link>
@@ -58,7 +67,8 @@ export default function ProfileMenu({ session }) {
               <button
                 type="submit"
                 role="menuitem"
-                className="flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                style={menuFontStyle}
+                className="flex w-full cursor-pointer items-center rounded-lg px-3 py-2 text-left font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
               >
                 Log out
               </button>
@@ -73,7 +83,8 @@ export default function ProfileMenu({ session }) {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 text-zinc-400 shadow-lg shadow-black/30 backdrop-blur-md transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-600"
+        style={{ width: `${buttonPx}px`, height: `${buttonPx}px` }}
+        className="flex cursor-pointer items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 text-zinc-400 shadow-lg shadow-black/30 backdrop-blur-md transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-600"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -83,7 +94,7 @@ export default function ProfileMenu({ session }) {
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="h-4 w-4"
+          style={{ width: `${iconPx}px`, height: `${iconPx}px` }}
           aria-hidden="true"
         >
           <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />

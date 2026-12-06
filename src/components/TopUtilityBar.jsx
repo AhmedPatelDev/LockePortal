@@ -32,16 +32,17 @@ const WEATHER_LABELS = {
   95: 'Thunderstorm',
 };
 
-function WeatherGlyph({ code }) {
+function WeatherGlyph({ code, sizePx = 16 }) {
   const c = Number(code);
   const isStorm = c >= 95;
   const isSnow = c >= 71 && c <= 77;
   const isRain = (c >= 51 && c <= 67) || (c >= 80 && c <= 82);
   const isCloud = c === 2 || c === 3 || c === 45 || c === 48;
+  const sizeStyle = { width: `${sizePx}px`, height: `${sizePx}px` };
 
   if (isStorm) {
     return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 text-amber-300" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" style={sizeStyle} className="text-amber-300" aria-hidden="true">
         <path d="M17.5 19H9a5 5 0 1 1 .5-9.98A6 6 0 0 1 20 12.5a3.5 3.5 0 0 1-2.5 6.5Z" />
         <path d="m13 13-2 4h3l-1 4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -49,7 +50,7 @@ function WeatherGlyph({ code }) {
   }
   if (isSnow) {
     return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 text-sky-200" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" style={sizeStyle} className="text-sky-200" aria-hidden="true">
         <path d="M17.5 16H9a5 5 0 1 1 .5-9.98A6 6 0 0 1 20 9.5a3.5 3.5 0 0 1-2.5 6.5Z" />
         <path d="M9 19h.01M13 20h.01M16.5 19h.01" strokeLinecap="round" />
       </svg>
@@ -57,7 +58,7 @@ function WeatherGlyph({ code }) {
   }
   if (isRain) {
     return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 text-sky-300" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" style={sizeStyle} className="text-sky-300" aria-hidden="true">
         <path d="M17.5 16H9a5 5 0 1 1 .5-9.98A6 6 0 0 1 20 9.5a3.5 3.5 0 0 1-2.5 6.5Z" />
         <path d="M10 19v2M14 19v2M18 19v2" strokeLinecap="round" />
       </svg>
@@ -65,13 +66,13 @@ function WeatherGlyph({ code }) {
   }
   if (isCloud) {
     return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 text-zinc-300" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" style={sizeStyle} className="text-zinc-300" aria-hidden="true">
         <path d="M17.5 19H9a5 5 0 1 1 .5-9.98A6 6 0 0 1 20 12.5a3.5 3.5 0 0 1-2.5 6.5Z" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4 text-amber-300" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" style={sizeStyle} className="text-amber-300" aria-hidden="true">
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" strokeLinecap="round" />
     </svg>
@@ -116,7 +117,8 @@ export default function TopUtilityBar({
   const searchInputRef = useRef(null);
   const accent = preferences?.theme_accent || 'zinc';
   const ringClass = ACCENT_RING[accent] || ACCENT_RING.zinc;
-  const textScale = Number(preferences?.text_scale) || 1;
+  const uiScale = Number(preferences?.ui_scale) || 1;
+  const glyphPx = Math.round(16 * uiScale);
 
   const effectiveLat = (
     preferences?.weather_lat ||
@@ -338,18 +340,21 @@ export default function TopUtilityBar({
               className="group cursor-pointer rounded-xl px-2 py-1 text-left transition hover:bg-zinc-900/80"
             >
               <div
-                style={{ fontSize: `${(1.125 * textScale).toFixed(4)}rem` }}
+                style={{ fontSize: `${(1.25 * uiScale).toFixed(4)}rem` }}
                 className="font-mono font-semibold tracking-tight tabular-nums text-zinc-100 group-hover:text-zinc-50"
               >
                 {timeText}
               </div>
               <div
-                style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
                 className="mt-0.5 flex items-center gap-1.5 text-zinc-400"
               >
                 <span>{dateText || '\u00A0'}</span>
                 {preferences?.clock_timezone && (
-                  <span className="hidden font-mono text-[11px] text-zinc-500 xl:inline">
+                  <span
+                    style={{ fontSize: `${(0.6875 * uiScale).toFixed(4)}rem` }}
+                    className="hidden font-mono text-zinc-500 xl:inline"
+                  >
                     · {preferences.clock_timezone.split('/').pop()?.replace(/_/g, ' ')}
                   </span>
                 )}
@@ -367,7 +372,11 @@ export default function TopUtilityBar({
                 type="search"
                 value={query}
                 onChange={(e) => onQueryChange?.(e.target.value)}
-                style={{ fontSize: `${(0.875 * textScale).toFixed(4)}rem` }}
+                style={{
+                  fontSize: `${(0.875 * uiScale).toFixed(4)}rem`,
+                  paddingTop: `${(0.625 * uiScale).toFixed(4)}rem`,
+                  paddingBottom: `${(0.625 * uiScale).toFixed(4)}rem`,
+                }}
                 placeholder={
                   searchPlaceholder.includes('{engine}')
                     ? searchPlaceholder.replace('{engine}', searchEngine.label)
@@ -375,11 +384,14 @@ export default function TopUtilityBar({
                 }
                 className={
                   preferences?.search_style === 'minimal'
-                    ? `w-full border-b border-zinc-800 bg-transparent px-2 py-2.5 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none ${ringClass}`
-                    : `w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-2.5 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 ${ringClass}`
+                    ? `w-full border-b border-zinc-800 bg-transparent px-2 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none ${ringClass}`
+                    : `w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 ${ringClass}`
                 }
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
+              <span
+                style={{ fontSize: `${(0.6875 * uiScale).toFixed(4)}rem` }}
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-zinc-500"
+              >
                 /
               </span>
             </form>
@@ -398,16 +410,16 @@ export default function TopUtilityBar({
               {weather ? (
                 <>
                   <div className="flex items-center gap-2 md:justify-end">
-                    <WeatherGlyph code={weather.code} />
+                    <WeatherGlyph code={weather.code} sizePx={glyphPx} />
                     <span
-                      style={{ fontSize: `${(1.125 * textScale).toFixed(4)}rem` }}
+                      style={{ fontSize: `${(1.25 * uiScale).toFixed(4)}rem` }}
                       className="font-mono font-semibold tabular-nums text-zinc-100 group-hover:text-zinc-50"
                     >
                       {formatTemp(weather.tempC, effectiveUnit)}
                     </span>
                   </div>
                   <div
-                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                    style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
                     className="mt-0.5 text-zinc-400"
                   >
                     {WEATHER_LABELS[weather.code] || 'Current'}
@@ -417,16 +429,16 @@ export default function TopUtilityBar({
               ) : (
                 <>
                   <div
-                    style={{ fontSize: `${(0.875 * textScale).toFixed(4)}rem` }}
+                    style={{ fontSize: `${(0.875 * uiScale).toFixed(4)}rem` }}
                     className="flex items-center gap-2 font-medium text-zinc-300 md:justify-end"
                   >
-                    <WeatherGlyph code={2} />
+                    <WeatherGlyph code={2} sizePx={glyphPx} />
                     <span>
                       {effectiveLat && effectiveLon ? 'Loading...' : 'Set location'}
                     </span>
                   </div>
                   <div
-                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                    style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
                     className="mt-0.5 text-zinc-500"
                   >
                     {effectiveLocation || 'Click to choose city & unit'}

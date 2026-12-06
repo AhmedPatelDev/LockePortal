@@ -15,10 +15,10 @@ export default function PrimaryTabs({
   activeTab = 'portal',
   isAdmin = false,
   accent = 'zinc',
-  textScale = 1,
+  uiScale = 1,
 }) {
   const underlineClass = ACCENT_UNDERLINE[accent] || ACCENT_UNDERLINE.zinc;
-  const numericScale = Number(textScale) || 1;
+  const numericScale = Number(uiScale) || 1;
 
   const tabs = [
     { id: 'bookmarks', label: 'Bookmarks', href: '/bookmarks' },
@@ -31,7 +31,8 @@ export default function PrimaryTabs({
   return (
     <nav
       aria-label="Primary sections"
-      className="mt-5 flex items-center justify-center gap-8"
+      style={{ gap: `${(2 * numericScale).toFixed(3)}rem` }}
+      className="mt-5 flex items-center justify-center"
     >
       {tabs.map((tab) => {
         const active = activeTab === tab.id;
