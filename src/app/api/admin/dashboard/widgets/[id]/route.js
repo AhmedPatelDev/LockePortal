@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import {
   deleteDashboardWidget,
+  getAppById,
   getDashboardWidgetById,
   updateDashboardWidget,
 } from '@/lib/db';
@@ -81,6 +82,22 @@ export async function PATCH(request, { params }) {
         ? normalizeVisibleMetrics(provider, body.metrics)
         : existing.config?.metrics || provider.defaultFields;
 
+    let linkedAppId = existing.config?.linked_app_id ?? null;
+    if (body?.linked_app_id !== undefined) {
+      if (body.linked_app_id === null || body.linked_app_id === '') {
+        linkedAppId = null;
+      } else {
+        const parsedId = Number(body.linked_app_id);
+        if (!Number.isInteger(parsedId) || parsedId <= 0 || !getAppById(parsedId)) {
+          return NextResponse.json(
+            { error: 'Selected linked app does not exist.' },
+            { status: 400 }
+          );
+        }
+        linkedAppId = parsedId;
+      }
+    }
+
     const updated = updateDashboardWidget(existing.id, {
       title:
         typeof body?.title === 'string' && body.title.trim()
@@ -92,6 +109,7 @@ export async function PATCH(request, { params }) {
         ...(existing.config || {}),
         fields,
         metrics,
+        linked_app_id: linkedAppId,
       },
       grid_span:
         body?.grid_span !== undefined ? body.grid_span : existing.grid_span,

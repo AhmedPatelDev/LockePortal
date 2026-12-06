@@ -6,6 +6,7 @@ import AppIcon from '@/components/AppIcon';
 export default function AdminDashboardPanel({
   initialWidgets = [],
   providers = [],
+  apps = [],
 }) {
   const [widgets, setWidgets] = useState(initialWidgets);
   const [statusMsg, setStatusMsg] = useState('');
@@ -19,9 +20,15 @@ export default function AdminDashboardPanel({
   const [fields, setFields] = useState({});
   const [metrics, setMetrics] = useState([]);
   const [gridSpan, setGridSpan] = useState(1);
+  const [linkedAppId, setLinkedAppId] = useState('');
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [savingWidget, setSavingWidget] = useState(false);
+
+  const sortedApps = [...apps].sort((a, b) =>
+    String(a.name || '').localeCompare(String(b.name || ''))
+  );
+  const appsById = new Map(apps.map((a) => [a.id, a]));
 
   const telemetryWidget = widgets.find((w) => w.type === 'telemetry');
   const healthWidget = widgets.find((w) => w.type === 'service_health');
@@ -65,6 +72,7 @@ export default function AdminDashboardPanel({
     setFields({});
     setMetrics(def?.defaultFields || []);
     setGridSpan(1);
+    setLinkedAppId('');
     setTestResult(null);
     setErrorMsg('');
     setShowIntegrationForm(true);
@@ -81,6 +89,9 @@ export default function AdminDashboardPanel({
     });
     setMetrics(widget.config?.metrics || def?.defaultFields || []);
     setGridSpan(widget.grid_span || 1);
+    setLinkedAppId(
+      widget.config?.linked_app_id ? String(widget.config.linked_app_id) : ''
+    );
     setTestResult(null);
     setErrorMsg('');
     setShowIntegrationForm(true);
@@ -140,6 +151,7 @@ export default function AdminDashboardPanel({
           fields,
           metrics,
           grid_span: gridSpan,
+          linked_app_id: linkedAppId ? Number(linkedAppId) : null,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -422,6 +434,12 @@ export default function AdminDashboardPanel({
                       </div>
                       <div className="font-mono text-[11px] text-zinc-500">
                         {def?.name || w.provider} · {w.url || '—'} · Span {w.grid_span}
+                        {(() => {
+                          const linked = w.config?.linked_app_id
+                            ? appsById.get(Number(w.config.linked_app_id))
+                            : null;
+                          return linked ? ` · Linked: ${linked.name}` : '';
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -609,6 +627,27 @@ export default function AdminDashboardPanel({
                     );
                   })}
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Linked App (Optional)
+                </label>
+                <select
+                  value={linkedAppId}
+                  onChange={(e) => setLinkedAppId(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-zinc-100"
+                >
+                  <option value="">None (hide Open button)</option>
+                  {sortedApps.map((app) => (
+                    <option key={app.id} value={String(app.id)}>
+                      {app.name} ({app.section === 'services' ? 'Service' : app.category})
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-zinc-500">
+                  Link an app or service to show an Open button on this Dashboard widget pointing to its URL.
+                </p>
               </div>
 
               <div>

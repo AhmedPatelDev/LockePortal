@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
-import { createDashboardWidget, listDashboardWidgets } from '@/lib/db';
+import {
+  createDashboardWidget,
+  getAppById,
+  listDashboardWidgets,
+} from '@/lib/db';
 import {
   encryptWidgetCredentials,
   getWidgetProvider,
@@ -57,6 +61,18 @@ export async function POST(request) {
     );
     const metrics = normalizeVisibleMetrics(provider, body?.metrics);
 
+    let linkedAppId = null;
+    if (body?.linked_app_id !== undefined && body.linked_app_id !== null && body.linked_app_id !== '') {
+      const parsedId = Number(body.linked_app_id);
+      if (!Number.isInteger(parsedId) || parsedId <= 0 || !getAppById(parsedId)) {
+        return NextResponse.json(
+          { error: 'Selected linked app does not exist.' },
+          { status: 400 }
+        );
+      }
+      linkedAppId = parsedId;
+    }
+
     const created = createDashboardWidget({
       type: 'service_integration',
       provider: provider.id,
@@ -66,6 +82,7 @@ export async function POST(request) {
       config: {
         fields,
         metrics,
+        linked_app_id: linkedAppId,
       },
       grid_span: body?.grid_span ?? 1,
       enabled: body?.enabled !== false,

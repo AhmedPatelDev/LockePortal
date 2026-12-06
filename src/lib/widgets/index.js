@@ -114,7 +114,7 @@ export function decryptWidgetCredentials(encryptedStr) {
   }
 }
 
-export function redactWidgetForAdmin(widgetRow) {
+export function redactWidgetForAdmin(widgetRow, appsById = null) {
   const provider = getWidgetProvider(widgetRow.provider);
   const fields = { ...(widgetRow.config?.fields || {}) };
   const creds = decryptWidgetCredentials(widgetRow.encrypted_credentials);
@@ -125,6 +125,14 @@ export function redactWidgetForAdmin(widgetRow) {
       }
     }
   }
+  const rawLinkedId = Number(widgetRow.config?.linked_app_id);
+  const linkedAppId =
+    Number.isInteger(rawLinkedId) && rawLinkedId > 0 ? rawLinkedId : null;
+  const linkedApp =
+    linkedAppId && appsById && typeof appsById.get === 'function'
+      ? appsById.get(linkedAppId) || null
+      : null;
+
   return {
     id: widgetRow.id,
     type: widgetRow.type,
@@ -132,9 +140,13 @@ export function redactWidgetForAdmin(widgetRow) {
     title: widgetRow.title,
     url: widgetRow.url,
     has_credentials: Boolean(widgetRow.encrypted_credentials),
+    linked_app_id: linkedAppId,
+    linked_app_url: linkedApp?.url || '',
+    linked_app_name: linkedApp?.name || '',
     config: {
       ...(widgetRow.config || {}),
       fields,
+      linked_app_id: linkedAppId,
     },
     grid_span: widgetRow.grid_span,
     sort_order: widgetRow.sort_order,

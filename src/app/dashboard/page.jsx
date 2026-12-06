@@ -53,6 +53,8 @@ export default async function DashboardPage() {
   }
 
   const widgets = listDashboardWidgets({ onlyEnabled: true });
+  const allApps = listApps();
+  const appsById = new Map(allApps.map((a) => [a.id, a]));
   const hasTelemetry = widgets.some((w) => w.type === 'telemetry');
   const hasHealth = widgets.some((w) => w.type === 'service_health');
   const integrationRows = widgets.filter(
@@ -61,7 +63,7 @@ export default async function DashboardPage() {
 
   const [telemetry, serviceHealth, integrationResults] = await Promise.all([
     hasTelemetry ? getSystemTelemetry() : Promise.resolve(null),
-    hasHealth ? getHealthSummary(listApps()) : Promise.resolve(null),
+    hasHealth ? getHealthSummary(allApps) : Promise.resolve(null),
     Promise.all(
       integrationRows.map(async (row) => [
         row.id,
@@ -71,7 +73,7 @@ export default async function DashboardPage() {
   ]);
 
   const initialData = {
-    widgets: widgets.map((w) => redactWidgetForAdmin(w)),
+    widgets: widgets.map((w) => redactWidgetForAdmin(w, appsById)),
     telemetry,
     serviceHealth,
     integrations: Object.fromEntries(integrationResults),

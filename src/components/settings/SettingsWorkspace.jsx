@@ -330,6 +330,7 @@ export default function SettingsWorkspace({
               <AdminDashboardPanel
                 initialWidgets={initialWidgets}
                 providers={providers}
+                apps={initialApps}
               />
             )}
 

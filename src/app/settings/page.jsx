@@ -81,8 +81,11 @@ export default async function SettingsPage({ searchParams }) {
   let adminProps = {};
   if (isAdmin) {
     const apps = listApps();
+    const appsById = new Map(apps.map((a) => [a.id, a]));
     const health = getAppHealthMap(apps);
-    const widgets = listDashboardWidgets().map((w) => redactWidgetForAdmin(w));
+    const widgets = listDashboardWidgets().map((w) =>
+      redactWidgetForAdmin(w, appsById)
+    );
     const providers = listWidgetProviders();
     const system = getSystemSettings();
 
