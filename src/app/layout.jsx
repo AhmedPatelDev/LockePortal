@@ -1,14 +1,32 @@
+import { headers } from 'next/headers';
 import './globals.css';
-import { getUserPreferences } from '@/lib/db';
+import { getSystemSettings, getUserPreferences } from '@/lib/db';
 import { getSession } from '@/lib/session';
 
-export const metadata = {
-  title: 'Home',
-  description: 'Personal workspace and application portal',
-  icons: {
-    icon: '/favicon.svg',
-  },
-};
+export async function generateMetadata() {
+  let iconHref = '/api/site-icon';
+  try {
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      await headers();
+      const system = getSystemSettings();
+      if (system?.site_icon_updated_at) {
+        iconHref = `/api/site-icon?v=${encodeURIComponent(system.site_icon_updated_at)}`;
+      }
+    }
+  } catch {
+    iconHref = '/api/site-icon';
+  }
+
+  return {
+    title: 'Home',
+    description: 'Personal workspace and application portal',
+    icons: {
+      icon: iconHref,
+      shortcut: iconHref,
+      apple: iconHref,
+    },
+  };
+}
 
 export default async function RootLayout({ children }) {
   let initialTheme = 'dark';

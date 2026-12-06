@@ -59,6 +59,7 @@ export default function WorkspaceShell({
           activeTab={activeTab}
           isAdmin={Boolean(session?.isAdmin)}
           accent={preferences?.theme_accent || 'zinc'}
+          textScale={preferences?.text_scale ?? 1}
         />
 
         <main className="mt-7">{children(preferences)}</main>

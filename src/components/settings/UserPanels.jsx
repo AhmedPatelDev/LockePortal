@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import AppIcon from '@/components/AppIcon';
 import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
 import { THEMES } from '@/lib/themes';
 
@@ -116,11 +117,26 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
   ];
 
   const activeTheme = prefs.theme || 'dark';
+  const textScale = Number(prefs.text_scale) || 1;
+  const iconScale = Number(prefs.icon_scale) || 1;
   const particlesEnabled = prefs.particles_enabled !== false;
   const particlesLinks = prefs.particles_links !== false;
   const particlesCount = prefs.particles_count ?? 60;
   const particlesSpeed = prefs.particles_speed ?? 0.6;
   const particlesOpacity = prefs.particles_opacity ?? 0.45;
+
+  const textPresets = [
+    { label: 'Small', value: 0.85 },
+    { label: 'Default', value: 1 },
+    { label: 'Large', value: 1.15 },
+    { label: 'Extra Large', value: 1.3 },
+  ];
+  const iconPresets = [
+    { label: 'Small', value: 0.85 },
+    { label: 'Default', value: 1 },
+    { label: 'Large', value: 1.2 },
+    { label: 'Extra Large', value: 1.4 },
+  ];
 
   const toggleItems = [
     {
@@ -132,8 +148,8 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
       ? [
           {
             key: 'show_health_dots',
-            title: 'Show Live Health Dots',
-            desc: 'Render online/offline status indicators on monitored Portal apps.',
+            title: 'Show Live Health Indicators',
+            desc: 'Display top-right green/red corner status triangles on monitored Portal and Service cards.',
           },
         ]
       : []),
@@ -340,6 +356,150 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* Text & Icon Scale */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <h3 className="text-sm font-semibold text-zinc-100">
+          Text &amp; Icon Scale
+        </h3>
+        <p className="mt-1 text-xs text-zinc-400">
+          Adjust typography and card icon sizing across your Portal, Bookmarks, and utility bar.
+        </p>
+
+        <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Text Scale */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-zinc-200">
+                Text Scale
+              </span>
+              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                {Math.round(textScale * 100)}%
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-4 gap-1.5">
+              {textPresets.map((preset) => {
+                const active = Math.abs(textScale - preset.value) < 0.02;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChange({ text_scale: preset.value })}
+                    className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                        : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <input
+              type="range"
+              aria-label="Text Scale Slider"
+              min={0.85}
+              max={1.35}
+              step={0.05}
+              value={textScale}
+              onChange={(e) => onChange({ text_scale: Number(e.target.value) })}
+              className="mt-3 w-full accent-zinc-200"
+            />
+          </div>
+
+          {/* Icon Scale */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-zinc-200">
+                Icon Scale
+              </span>
+              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                {Math.round(iconScale * 100)}%
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-4 gap-1.5">
+              {iconPresets.map((preset) => {
+                const active = Math.abs(iconScale - preset.value) < 0.02;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChange({ icon_scale: preset.value })}
+                    className={`cursor-pointer rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                        : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <input
+              type="range"
+              aria-label="Icon Scale Slider"
+              min={0.75}
+              max={1.5}
+              step={0.05}
+              value={iconScale}
+              onChange={(e) => onChange({ icon_scale: Number(e.target.value) })}
+              className="mt-3 w-full accent-zinc-200"
+            />
+          </div>
+        </div>
+
+        {/* Live Card Preview */}
+        <div className="mt-5">
+          <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+            Live Card Preview
+          </div>
+          <div className="max-w-xs">
+            <div
+              className={`relative flex gap-3.5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90 ${
+                prefs.show_descriptions !== false ? 'items-start' : 'items-center'
+              } ${prefs.card_density === 'compact' ? 'p-3.5' : 'p-4'}`}
+            >
+              {isAdmin && prefs.show_health_dots !== false && (
+                <span
+                  aria-hidden="true"
+                  style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
+                  className="absolute right-0 top-0 h-4 w-4 bg-emerald-500"
+                />
+              )}
+              <AppIcon
+                icon="di:home-assistant"
+                name="Home Assistant"
+                size={prefs.card_density === 'compact' ? 'sm' : 'md'}
+                scale={iconScale}
+              />
+              <div className="min-w-0 flex-1 pr-2">
+                <div
+                  style={{ fontSize: `${(0.875 * textScale).toFixed(4)}rem` }}
+                  className="truncate font-medium text-zinc-100"
+                >
+                  Home Assistant
+                </div>
+                {prefs.show_descriptions !== false && (
+                  <p
+                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                    className="mt-1 truncate text-zinc-400"
+                  >
+                    Home automation &amp; control
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

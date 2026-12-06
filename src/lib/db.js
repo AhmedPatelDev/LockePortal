@@ -16,6 +16,8 @@ export const DEFAULT_USER_PREFERENCES = {
   card_density: 'comfortable',
   show_descriptions: true,
   show_health_dots: true,
+  text_scale: 1,
+  icon_scale: 1,
   particles_enabled: true,
   particles_count: 60,
   particles_speed: 0.6,
@@ -46,6 +48,9 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   weather_lat: '',
   weather_lon: '',
   weather_unit: 'C',
+  site_icon: '',
+  site_icon_mime: '',
+  site_icon_updated_at: '',
 };
 
 function safeJsonParse(raw, fallback) {
@@ -378,6 +383,9 @@ export function getSystemSettings() {
     'weather_lat',
     'weather_lon',
     'weather_unit',
+    'site_icon',
+    'site_icon_mime',
+    'site_icon_updated_at',
   ]);
   return {
     search_engine_url:
@@ -395,7 +403,49 @@ export function getSystemSettings() {
       map.get('weather_unit') === 'F'
         ? 'F'
         : DEFAULT_SYSTEM_SETTINGS.weather_unit,
+    site_icon: map.get('site_icon') ?? DEFAULT_SYSTEM_SETTINGS.site_icon,
+    site_icon_mime:
+      map.get('site_icon_mime') ?? DEFAULT_SYSTEM_SETTINGS.site_icon_mime,
+    site_icon_updated_at:
+      map.get('site_icon_updated_at') ??
+      DEFAULT_SYSTEM_SETTINGS.site_icon_updated_at,
   };
+}
+
+export function getSiteIconData() {
+  const map = getSettingsMap([
+    'site_icon',
+    'site_icon_mime',
+    'site_icon_data',
+    'site_icon_updated_at',
+  ]);
+  return {
+    icon: (map.get('site_icon') || '').trim(),
+    mime: (map.get('site_icon_mime') || '').trim(),
+    dataBase64: map.get('site_icon_data') || '',
+    updatedAt: (map.get('site_icon_updated_at') || '').trim(),
+  };
+}
+
+export function saveSiteIcon({ icon = '', mime = '', dataBase64 = '' } = {}) {
+  const db = getDb();
+  const upsertStmt = db.prepare(
+    `INSERT INTO settings (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+  );
+  const now = String(Date.now());
+  const tx = db.transaction(() => {
+    upsertStmt.run('site_icon', String(icon || '').trim());
+    upsertStmt.run('site_icon_mime', String(mime || '').trim());
+    upsertStmt.run('site_icon_data', String(dataBase64 || ''));
+    upsertStmt.run('site_icon_updated_at', now);
+  });
+  tx();
+  return getSystemSettings();
+}
+
+export function resetSiteIcon() {
+  return saveSiteIcon({ icon: '', mime: '', dataBase64: '' });
 }
 
 export function saveSystemSettings(patch = {}) {
@@ -520,6 +570,18 @@ export function normalizeUserPreferences(raw = {}) {
       typeof src.show_health_dots === 'boolean'
         ? src.show_health_dots
         : DEFAULT_USER_PREFERENCES.show_health_dots,
+    text_scale: clampNumber(
+      src.text_scale,
+      0.85,
+      1.35,
+      DEFAULT_USER_PREFERENCES.text_scale
+    ),
+    icon_scale: clampNumber(
+      src.icon_scale,
+      0.75,
+      1.5,
+      DEFAULT_USER_PREFERENCES.icon_scale
+    ),
     particles_enabled:
       typeof src.particles_enabled === 'boolean'
         ? src.particles_enabled
@@ -994,6 +1056,10 @@ const BACKUP_SETTING_KEYS = [
   'weather_lat',
   'weather_lon',
   'weather_unit',
+  'site_icon',
+  'site_icon_mime',
+  'site_icon_data',
+  'site_icon_updated_at',
 ];
 
 export function exportBackupData() {

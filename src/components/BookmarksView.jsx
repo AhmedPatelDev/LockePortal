@@ -13,11 +13,11 @@ function extractHostname(rawUrl) {
   }
 }
 
-function BookmarkCardIcon({ bookmark }) {
+function BookmarkCardIcon({ bookmark, scale = 1 }) {
   const customIcon = (bookmark.icon || '').trim();
   const host = extractHostname(bookmark.url);
   const resolved = customIcon || (host ? `/api/favicon?host=${encodeURIComponent(host)}` : '');
-  return <AppIcon icon={resolved} name={bookmark.title} size="sm" />;
+  return <AppIcon icon={resolved} name={bookmark.title} size="sm" scale={scale} />;
 }
 
 export default function BookmarksView({
@@ -208,6 +208,8 @@ export default function BookmarksView({
         const compact = prefs.card_density === 'compact';
         const showDescriptions = prefs.show_descriptions !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
+        const textScale = Number(prefs.text_scale) || 1;
+        const iconScale = Number(prefs.icon_scale) || 1;
 
         return (
           <div>
@@ -271,10 +273,16 @@ export default function BookmarksView({
                 {grouped.map(([cat, items]) => (
                   <section key={cat}>
                     <div className="mb-3 flex items-center gap-2">
-                      <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <h2
+                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
+                        className="font-mono font-semibold uppercase tracking-wider text-zinc-400"
+                      >
                         {cat}
                       </h2>
-                      <span className="font-mono text-[11px] text-zinc-600">
+                      <span
+                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
+                        className="font-mono text-zinc-600"
+                      >
                         ({items.length})
                       </span>
                     </div>
@@ -305,17 +313,35 @@ export default function BookmarksView({
                               rel={openNewTab ? 'noopener noreferrer' : undefined}
                               className="flex items-start gap-3"
                             >
-                              <BookmarkCardIcon bookmark={bookmark} />
+                              <BookmarkCardIcon
+                                bookmark={bookmark}
+                                scale={iconScale}
+                              />
                               <div className="min-w-0 flex-1 pr-10">
-                                <h3 className="truncate text-sm font-medium text-zinc-100 group-hover:text-white">
+                                <h3
+                                  style={{
+                                    fontSize: `${(0.875 * textScale).toFixed(4)}rem`,
+                                  }}
+                                  className="truncate font-medium text-zinc-100 group-hover:text-zinc-50"
+                                >
                                   {bookmark.title}
                                 </h3>
                                 {showDescriptions && bookmark.description && (
-                                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                                  <p
+                                    style={{
+                                      fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
+                                    }}
+                                    className="mt-1 line-clamp-2 leading-relaxed text-zinc-400"
+                                  >
                                     {bookmark.description}
                                   </p>
                                 )}
-                                <p className="mt-1 truncate font-mono text-[11px] text-zinc-500">
+                                <p
+                                  style={{
+                                    fontSize: `${(0.6875 * textScale).toFixed(4)}rem`,
+                                  }}
+                                  className="mt-1 truncate font-mono text-zinc-500"
+                                >
                                   {host || bookmark.url}
                                 </p>
                               </div>

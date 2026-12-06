@@ -116,6 +116,7 @@ export default function TopUtilityBar({
   const searchInputRef = useRef(null);
   const accent = preferences?.theme_accent || 'zinc';
   const ringClass = ACCENT_RING[accent] || ACCENT_RING.zinc;
+  const textScale = Number(preferences?.text_scale) || 1;
 
   const effectiveLat = (
     preferences?.weather_lat ||
@@ -336,10 +337,16 @@ export default function TopUtilityBar({
               title="Click to configure location, timezone, and clock format"
               className="group cursor-pointer rounded-xl px-2 py-1 text-left transition hover:bg-zinc-900/80"
             >
-              <div className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-zinc-100 group-hover:text-white">
+              <div
+                style={{ fontSize: `${(1.125 * textScale).toFixed(4)}rem` }}
+                className="font-mono font-semibold tracking-tight tabular-nums text-zinc-100 group-hover:text-zinc-50"
+              >
                 {timeText}
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
+              <div
+                style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                className="mt-0.5 flex items-center gap-1.5 text-zinc-400"
+              >
                 <span>{dateText || '\u00A0'}</span>
                 {preferences?.clock_timezone && (
                   <span className="hidden font-mono text-[11px] text-zinc-500 xl:inline">
@@ -360,6 +367,7 @@ export default function TopUtilityBar({
                 type="search"
                 value={query}
                 onChange={(e) => onQueryChange?.(e.target.value)}
+                style={{ fontSize: `${(0.875 * textScale).toFixed(4)}rem` }}
                 placeholder={
                   searchPlaceholder.includes('{engine}')
                     ? searchPlaceholder.replace('{engine}', searchEngine.label)
@@ -367,8 +375,8 @@ export default function TopUtilityBar({
                 }
                 className={
                   preferences?.search_style === 'minimal'
-                    ? `w-full border-b border-zinc-800 bg-transparent px-2 py-2.5 pr-12 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none ${ringClass}`
-                    : `w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-2.5 pr-12 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 ${ringClass}`
+                    ? `w-full border-b border-zinc-800 bg-transparent px-2 py-2.5 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none ${ringClass}`
+                    : `w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-2.5 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 ${ringClass}`
                 }
               />
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
@@ -391,24 +399,36 @@ export default function TopUtilityBar({
                 <>
                   <div className="flex items-center gap-2 md:justify-end">
                     <WeatherGlyph code={weather.code} />
-                    <span className="font-mono text-2xl font-semibold tabular-nums text-zinc-100 group-hover:text-white">
+                    <span
+                      style={{ fontSize: `${(1.125 * textScale).toFixed(4)}rem` }}
+                      className="font-mono font-semibold tabular-nums text-zinc-100 group-hover:text-zinc-50"
+                    >
                       {formatTemp(weather.tempC, effectiveUnit)}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-xs text-zinc-400">
+                  <div
+                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                    className="mt-0.5 text-zinc-400"
+                  >
                     {WEATHER_LABELS[weather.code] || 'Current'}
                     {effectiveLocation ? ` · ${effectiveLocation}` : ''}
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="flex items-center gap-2 text-sm font-medium text-zinc-300 md:justify-end">
+                  <div
+                    style={{ fontSize: `${(0.875 * textScale).toFixed(4)}rem` }}
+                    className="flex items-center gap-2 font-medium text-zinc-300 md:justify-end"
+                  >
                     <WeatherGlyph code={2} />
                     <span>
                       {effectiveLat && effectiveLon ? 'Loading...' : 'Set location'}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-xs text-zinc-500">
+                  <div
+                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                    className="mt-0.5 text-zinc-500"
+                  >
                     {effectiveLocation || 'Click to choose city & unit'}
                   </div>
                 </>

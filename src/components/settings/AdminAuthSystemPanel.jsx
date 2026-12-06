@@ -82,6 +82,24 @@ export default function AdminAuthSystemPanel({
   const [systemStatus, setSystemStatus] = useState('');
   const [systemError, setSystemError] = useState('');
 
+  // Custom browser tab icon state
+  const [siteIconInput, setSiteIconInput] = useState(
+    initialSystem?.site_icon === 'upload'
+      ? ''
+      : initialSystem?.site_icon || ''
+  );
+  const [siteIconMode, setSiteIconMode] = useState(
+    initialSystem?.site_icon || ''
+  );
+  const [siteIconPreview, setSiteIconPreview] = useState(
+    initialSystem?.site_icon_updated_at
+      ? `/api/site-icon?v=${encodeURIComponent(initialSystem.site_icon_updated_at)}`
+      : '/api/site-icon'
+  );
+  const [savingIcon, setSavingIcon] = useState(false);
+  const [iconStatus, setIconStatus] = useState('');
+  const [iconError, setIconError] = useState('');
+
   // Backup import state
   const [importing, setImporting] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
@@ -215,6 +233,114 @@ export default function AdminAuthSystemPanel({
     } finally {
       setImporting(false);
       e.target.value = '';
+    }
+  }
+
+  function syncDocumentFavicon(url) {
+    if (typeof document === 'undefined' || !url) return;
+    const links = document.querySelectorAll(
+      'link[rel="icon"], link[rel="shortcut icon"]'
+    );
+    if (links.length === 0) {
+      const link = document.createElement('link');
+      link.rel = 'icon';
+      link.href = url;
+      document.head.appendChild(link);
+    } else {
+      links.forEach((el) => {
+        el.setAttribute('href', url);
+      });
+    }
+  }
+
+  async function handleSaveSiteIcon(e) {
+    e.preventDefault();
+    setSavingIcon(true);
+    setIconError('');
+    setIconStatus('');
+    try {
+      const res = await fetch('/api/admin/site-icon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ icon: siteIconInput }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setIconError(data.error || 'Failed to update browser tab icon.');
+        return;
+      }
+      const nextMode = data.system?.site_icon || '';
+      setSiteIconMode(nextMode);
+      setSiteIconInput(nextMode === 'upload' ? '' : nextMode);
+      if (data.previewUrl) {
+        setSiteIconPreview(data.previewUrl);
+        syncDocumentFavicon(data.previewUrl);
+      }
+      setIconStatus(
+        nextMode ? 'Browser tab icon updated.' : 'Reset to default icon.'
+      );
+    } catch {
+      setIconError('Network error saving browser tab icon.');
+    } finally {
+      setSavingIcon(false);
+    }
+  }
+
+  async function handleUploadSiteIcon(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSavingIcon(true);
+    setIconError('');
+    setIconStatus('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch('/api/admin/site-icon', {
+        method: 'POST',
+        body: form,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setIconError(data.error || 'Failed to upload browser tab icon.');
+        return;
+      }
+      setSiteIconMode('upload');
+      setSiteIconInput('');
+      if (data.previewUrl) {
+        setSiteIconPreview(data.previewUrl);
+        syncDocumentFavicon(data.previewUrl);
+      }
+      setIconStatus(`Uploaded "${file.name}" as browser tab icon.`);
+    } catch {
+      setIconError('Network error uploading browser tab icon.');
+    } finally {
+      setSavingIcon(false);
+      e.target.value = '';
+    }
+  }
+
+  async function handleResetSiteIcon() {
+    setSavingIcon(true);
+    setIconError('');
+    setIconStatus('');
+    try {
+      const res = await fetch('/api/admin/site-icon', { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setIconError(data.error || 'Failed to reset browser tab icon.');
+        return;
+      }
+      setSiteIconMode('');
+      setSiteIconInput('');
+      if (data.previewUrl) {
+        setSiteIconPreview(data.previewUrl);
+        syncDocumentFavicon(data.previewUrl);
+      }
+      setIconStatus('Browser tab icon reset to default.');
+    } catch {
+      setIconError('Network error resetting browser tab icon.');
+    } finally {
+      setSavingIcon(false);
     }
   }
 
@@ -385,6 +511,139 @@ export default function AdminAuthSystemPanel({
 
       {!isBootstrap && (
         <>
+          {/* Browser Tab Icon (Favicon) */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  Browser Tab Icon (Favicon)
+                </h3>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Customize the favicon served across all pages using an image URL, a Dashboard Icons slug, or an uploaded icon file.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {/* Mock browser tab preview */}
+                <div className="flex items-center gap-2 rounded-t-lg border border-b-0 border-zinc-700 bg-zinc-950 px-3 py-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={siteIconPreview}
+                    alt="Active browser tab icon preview"
+                    className="h-4 w-4 shrink-0 object-contain"
+                  />
+                  <span className="text-xs font-medium text-zinc-200">
+                    Home
+                  </span>
+                </div>
+
+                {/* Large preview tile */}
+                <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={siteIconPreview}
+                    alt="Tab icon preview"
+                    className="h-7 w-7 object-contain"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {iconError && (
+              <div className="rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-2.5 text-xs text-red-200">
+                {iconError}
+              </div>
+            )}
+            {iconStatus && (
+              <div className="rounded-xl border border-emerald-900/70 bg-emerald-950/30 px-4 py-2.5 text-xs text-emerald-200">
+                {iconStatus}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveSiteIcon} className="space-y-4">
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-medium text-zinc-300">
+                    Icon URL or Slug
+                  </label>
+                  <span className="font-mono text-[10px] text-zinc-500">
+                    {siteIconMode === 'upload'
+                      ? 'Active: Custom uploaded file'
+                      : siteIconMode
+                        ? `Active: ${siteIconMode}`
+                        : 'Active: Default lock icon'}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    value={siteIconInput}
+                    onChange={(e) => setSiteIconInput(e.target.value)}
+                    placeholder="di:home-assistant, si:caddy, or https://example.com/favicon.png"
+                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingIcon}
+                    className="shrink-0 cursor-pointer rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-60"
+                  >
+                    {savingIcon ? 'Saving...' : 'Save Icon'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] text-zinc-500">
+                  Quick picks:
+                </span>
+                {[
+                  'di:home-assistant',
+                  'di:docker',
+                  'di:proxmox',
+                  'di:caddy',
+                  'di:grafana',
+                  'lucide:shield',
+                ].map((slug) => (
+                  <button
+                    key={slug}
+                    type="button"
+                    onClick={() => setSiteIconInput(slug)}
+                    className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1 font-mono text-[11px] text-zinc-300 hover:border-zinc-700"
+                  >
+                    {slug}
+                  </button>
+                ))}
+              </div>
+            </form>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-medium text-zinc-100 hover:bg-zinc-700">
+                  {savingIcon ? 'Uploading...' : 'Upload Icon File'}
+                  <input
+                    type="file"
+                    accept=".png,.svg,.ico,.webp,image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/webp"
+                    disabled={savingIcon}
+                    onChange={handleUploadSiteIcon}
+                    className="hidden"
+                  />
+                </label>
+                <span className="text-[11px] text-zinc-500">
+                  Supports .png, .svg, .ico, .webp (max 256 KB)
+                </span>
+              </div>
+
+              <button
+                type="button"
+                disabled={savingIcon || !siteIconMode}
+                onClick={handleResetSiteIcon}
+                className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Reset to Default
+              </button>
+            </div>
+          </div>
+
           {/* Global Web Search & Weather Defaults */}
           <form
             onSubmit={handleSaveSystem}

@@ -112,6 +112,8 @@ export default function PortalView({
         const showDescriptions = prefs.show_descriptions !== false;
         const showHealthDots = prefs.show_health_dots !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
+        const textScale = Number(prefs.text_scale) || 1;
+        const iconScale = Number(prefs.icon_scale) || 1;
         const dotAccent = ACCENT_DOT[prefs.theme_accent] || ACCENT_DOT.zinc;
 
         return (
@@ -129,7 +131,8 @@ export default function PortalView({
                       key={item.id}
                       type="button"
                       onClick={() => setSubSection(item.id)}
-                      className={`relative cursor-pointer pb-2 font-mono text-[11px] font-semibold tracking-widest transition ${
+                      style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                      className={`relative cursor-pointer pb-2 font-mono font-semibold tracking-widest transition ${
                         active
                           ? 'text-zinc-100'
                           : 'text-zinc-500 hover:text-zinc-300'
@@ -177,10 +180,16 @@ export default function PortalView({
                 {categories.map(([category, items]) => (
                   <section key={category}>
                     <div className="mb-3 flex items-center gap-2">
-                      <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <h2
+                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
+                        className="font-mono font-semibold uppercase tracking-wider text-zinc-400"
+                      >
                         {category}
                       </h2>
-                      <span className="font-mono text-[11px] text-zinc-600">
+                      <span
+                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
+                        className="font-mono text-zinc-600"
+                      >
                         ({items.length})
                       </span>
                     </div>
@@ -195,12 +204,16 @@ export default function PortalView({
                             app.health_check_url && app.health_check_url.trim()
                           );
 
-                        const dotClass =
+                        const cornerClass =
                           status === 'online'
-                            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
+                            ? 'bg-emerald-500'
                             : status === 'offline'
-                              ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]'
-                              : 'bg-zinc-600';
+                              ? 'bg-red-500'
+                              : 'bg-zinc-600/70';
+
+                        const hasDescription = Boolean(
+                          showDescriptions && app.description
+                        );
 
                         return (
                           <a
@@ -208,43 +221,59 @@ export default function PortalView({
                             href={app.url}
                             target={openNewTab ? '_blank' : undefined}
                             rel={openNewTab ? 'noopener noreferrer' : undefined}
-                            className={`group relative flex items-start gap-3.5 rounded-xl border border-zinc-800/90 bg-zinc-900/75 transition hover:border-zinc-700 hover:bg-zinc-900 ${
-                              compact ? 'p-3.5' : 'p-4'
-                            }`}
+                            className={`group relative flex gap-3.5 overflow-hidden rounded-xl border border-zinc-800/90 bg-zinc-900/75 transition hover:border-zinc-700 hover:bg-zinc-900 ${
+                              hasDescription ? 'items-start' : 'items-center'
+                            } ${compact ? 'p-3.5' : 'p-4'}`}
                           >
+                            {isAdmin && showHealthDots && hasHealthCheck && (
+                              <span
+                                data-health-corner={status}
+                                title={
+                                  status === 'online' && health?.latency != null
+                                    ? `Online (${health.latency} ms)`
+                                    : health?.detail || status
+                                }
+                                aria-label={
+                                  status === 'online'
+                                    ? 'Service online'
+                                    : status === 'offline'
+                                      ? 'Service offline'
+                                      : 'Service status unknown'
+                                }
+                                style={{
+                                  clipPath: 'polygon(0 0, 100% 0, 100% 100%)',
+                                }}
+                                className={`pointer-events-auto absolute right-0 top-0 h-4 w-4 ${cornerClass}`}
+                              />
+                            )}
+
                             <AppIcon
                               icon={app.icon}
                               name={app.name}
                               size={compact ? 'sm' : 'md'}
+                              scale={iconScale}
                             />
 
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <h3 className="truncate text-sm font-medium text-zinc-100 group-hover:text-zinc-50">
-                                  {app.name}
-                                </h3>
-                                {isAdmin && showHealthDots && hasHealthCheck && (
-                                  <span
-                                    title={
-                                      status === 'online' &&
-                                      health?.latency != null
-                                        ? `Online (${health.latency} ms)`
-                                        : health?.detail || status
-                                    }
-                                    className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
-                                  />
-                                )}
-                              </div>
+                            <div className="min-w-0 flex-1 pr-2">
+                              <h3
+                                style={{
+                                  fontSize: `${(0.875 * textScale).toFixed(4)}rem`,
+                                }}
+                                className="truncate font-medium text-zinc-100 group-hover:text-zinc-50"
+                              >
+                                {app.name}
+                              </h3>
 
-                              {showDescriptions && app.description && (
-                                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                              {hasDescription && (
+                                <p
+                                  style={{
+                                    fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
+                                  }}
+                                  className="mt-1 line-clamp-2 leading-relaxed text-zinc-400"
+                                >
                                   {app.description}
                                 </p>
                               )}
-
-                              <p className="mt-1.5 truncate font-mono text-[11px] text-zinc-500 group-hover:text-zinc-400">
-                                {app.url.replace(/^https?:\/\//i, '')}
-                              </p>
                             </div>
                           </a>
                         );

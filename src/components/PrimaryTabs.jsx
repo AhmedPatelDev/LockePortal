@@ -15,8 +15,10 @@ export default function PrimaryTabs({
   activeTab = 'portal',
   isAdmin = false,
   accent = 'zinc',
+  textScale = 1,
 }) {
   const underlineClass = ACCENT_UNDERLINE[accent] || ACCENT_UNDERLINE.zinc;
+  const numericScale = Number(textScale) || 1;
 
   const tabs = [
     { id: 'bookmarks', label: 'Bookmarks', href: '/bookmarks' },
@@ -37,7 +39,8 @@ export default function PrimaryTabs({
           <Link
             key={tab.id}
             href={tab.href}
-            className={`relative pb-2.5 text-sm font-medium tracking-tight transition ${
+            style={{ fontSize: `${(0.875 * numericScale).toFixed(4)}rem` }}
+            className={`relative pb-2.5 font-medium tracking-tight transition ${
               active
                 ? 'text-zinc-50'
                 : 'text-zinc-500 hover:text-zinc-300'
