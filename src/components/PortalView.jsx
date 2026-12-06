@@ -110,7 +110,7 @@ export default function PortalView({
     >
       {(prefs) => {
         const compact = prefs.card_density === 'compact';
-        const cardSize = prefs.card_size || 'medium';
+        const cardSize = prefs.card_size || 'icon';
         const showDescriptions = prefs.show_descriptions !== false;
         const showHealthDots = prefs.show_health_dots !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
@@ -124,10 +124,12 @@ export default function PortalView({
         });
         const gridGapClass =
           cardSize === 'icon'
-            ? 'gap-3'
+            ? compact
+              ? 'gap-2'
+              : 'gap-2.5'
             : cardSize === 'large'
-              ? 'gap-4'
-              : 'gap-3.5';
+              ? 'gap-3.5'
+              : 'gap-3';
 
         return (
           <div>
@@ -192,19 +194,13 @@ export default function PortalView({
               <div className="space-y-8">
                 {categories.map(([category, items]) => (
                   <section key={category}>
-                    <div className="mb-3 flex items-center gap-2">
+                    <div className="mb-3 flex items-center">
                       <h2
                         style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
                         className="font-mono font-semibold uppercase tracking-wider text-zinc-400"
                       >
                         {category}
                       </h2>
-                      <span
-                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
-                        className="font-mono text-zinc-600"
-                      >
-                        ({items.length})
-                      </span>
                     </div>
 
                     <div
@@ -223,10 +219,10 @@ export default function PortalView({
 
                         const cornerClass =
                           status === 'online'
-                            ? 'bg-emerald-500'
+                            ? 'bg-emerald-500/90'
                             : status === 'offline'
-                              ? 'bg-red-500'
-                              : 'bg-zinc-600/70';
+                              ? 'bg-red-500/90'
+                              : 'bg-zinc-600/60';
 
                         const hasDescription = Boolean(
                           cardSize !== 'icon' &&
@@ -249,19 +245,19 @@ export default function PortalView({
 
                         const cardLayoutClass =
                           cardSize === 'icon'
-                            ? `flex-col items-center justify-center gap-2.5 rounded-xl text-center ${
-                                compact ? 'px-2.5 py-3' : 'px-3 py-4'
+                            ? `aspect-square flex-col items-center justify-center gap-2 rounded-xl text-center ${
+                                compact ? 'px-1.5 py-2' : 'px-2 py-2.5'
                               }`
                             : cardSize === 'large'
                               ? `gap-4 rounded-2xl ${
                                   hasDescription ? 'items-start' : 'items-center'
                                 } ${compact ? 'p-4' : 'p-5'}`
-                              : `gap-3.5 rounded-xl ${
+                              : `gap-3 rounded-xl ${
                                   hasDescription ? 'items-start' : 'items-center'
-                                } ${compact ? 'p-3.5' : 'p-4'}`;
+                                } ${compact ? 'p-3' : 'p-3.5'}`;
 
                         const cornerSizeClass =
-                          cardSize === 'large' ? 'h-5 w-5' : 'h-4 w-4';
+                          cardSize === 'large' ? 'h-3.5 w-3.5' : 'h-3 w-3';
 
                         return (
                           <a
@@ -298,14 +294,15 @@ export default function PortalView({
                               name={app.name}
                               size={iconSize}
                               scale={iconScale}
+                              frameless
                             />
 
                             {cardSize === 'icon' ? (
                               <h3
                                 style={{
-                                  fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
+                                  fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
                                 }}
-                                className="w-full truncate font-medium text-zinc-100 group-hover:text-zinc-50"
+                                className="w-full truncate font-medium leading-tight text-zinc-200 group-hover:text-zinc-50"
                               >
                                 {app.name}
                               </h3>

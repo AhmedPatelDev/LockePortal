@@ -118,7 +118,7 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
   ];
 
   const activeTheme = prefs.theme || 'dark';
-  const cardSize = prefs.card_size || 'medium';
+  const cardSize = prefs.card_size || 'icon';
   const gridMargin = prefs.grid_margin || 'md';
   const compact = prefs.card_density === 'compact';
   const textScale = Number(prefs.text_scale) || 1;
@@ -465,20 +465,20 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
         {/* Live Card Preview */}
         <div className="mt-5">
           <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-            Live Card Preview ({CARD_SIZE_OPTIONS.find((o) => o.id === cardSize)?.label || 'Medium'})
+            Live Card Preview ({CARD_SIZE_OPTIONS.find((o) => o.id === cardSize)?.label || 'Icon Only'})
           </div>
-          <div className={cardSize === 'icon' ? 'max-w-[160px]' : cardSize === 'large' ? 'max-w-md' : 'max-w-xs'}>
+          <div className={cardSize === 'icon' ? 'w-[100px]' : cardSize === 'large' ? 'max-w-md' : 'max-w-xs'}>
             {cardSize === 'icon' ? (
               <div
-                className={`relative flex flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90 text-center ${
-                  compact ? 'px-2.5 py-3' : 'px-3 py-4'
+                className={`relative flex aspect-square flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/90 text-center ${
+                  compact ? 'px-1.5 py-2' : 'px-2 py-2.5'
                 }`}
               >
                 {isAdmin && prefs.show_health_dots !== false && (
                   <span
                     aria-hidden="true"
                     style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                    className="absolute right-0 top-0 h-4 w-4 bg-emerald-500"
+                    className="absolute right-0 top-0 h-3 w-3 bg-emerald-500/90"
                   />
                 )}
                 <AppIcon
@@ -486,10 +486,11 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
                   name="Home Assistant"
                   size={compact ? 'md' : 'lg'}
                   scale={iconScale}
+                  frameless
                 />
                 <div
-                  style={{ fontSize: `${(0.8125 * textScale).toFixed(4)}rem` }}
-                  className="w-full truncate font-medium text-zinc-100"
+                  style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
+                  className="w-full truncate font-medium leading-tight text-zinc-200"
                 >
                   Home Assistant
                 </div>
@@ -497,23 +498,23 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
             ) : (
               <div
                 className={`relative flex overflow-hidden border border-zinc-800 bg-zinc-950/90 ${
-                  cardSize === 'large' ? 'gap-4 rounded-2xl' : 'gap-3.5 rounded-xl'
+                  cardSize === 'large' ? 'gap-4 rounded-2xl' : 'gap-3 rounded-xl'
                 } ${prefs.show_descriptions !== false ? 'items-start' : 'items-center'} ${
                   cardSize === 'large'
                     ? compact
                       ? 'p-4'
                       : 'p-5'
                     : compact
-                      ? 'p-3.5'
-                      : 'p-4'
+                      ? 'p-3'
+                      : 'p-3.5'
                 }`}
               >
                 {isAdmin && prefs.show_health_dots !== false && (
                   <span
                     aria-hidden="true"
                     style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                    className={`absolute right-0 top-0 bg-emerald-500 ${
-                      cardSize === 'large' ? 'h-5 w-5' : 'h-4 w-4'
+                    className={`absolute right-0 top-0 bg-emerald-500/90 ${
+                      cardSize === 'large' ? 'h-3.5 w-3.5' : 'h-3 w-3'
                     }`}
                   />
                 )}
@@ -530,6 +531,7 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
                         : 'md'
                   }
                   scale={iconScale}
+                  frameless
                 />
                 <div className="min-w-0 flex-1 pr-2">
                   <div

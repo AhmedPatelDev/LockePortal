@@ -15,7 +15,7 @@ export const DEFAULT_USER_PREFERENCES = {
   theme: 'dark',
   theme_accent: 'zinc',
   card_density: 'comfortable',
-  card_size: 'medium',
+  card_size: 'icon',
   grid_margin: 'md',
   show_descriptions: true,
   show_health_dots: true,

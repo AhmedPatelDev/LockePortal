@@ -10,11 +10,19 @@ const BASE_SIZE_PX = {
   xl: 52,
 };
 
+const FRAMELESS_SIZE_PX = {
+  sm: 28,
+  md: 34,
+  lg: 38,
+  xl: 44,
+};
+
 export default function AppIcon({
   icon,
   name = '',
   size = 'md',
   scale = 1,
+  frameless = false,
   className = '',
 }) {
   const [failed, setFailed] = useState(false);
@@ -27,13 +35,41 @@ export default function AppIcon({
       .map((part) => part[0]?.toUpperCase() || '')
       .join('') || '?';
 
-  const basePx = BASE_SIZE_PX[size] || BASE_SIZE_PX.md;
+  const baseMap = frameless ? FRAMELESS_SIZE_PX : BASE_SIZE_PX;
+  const basePx = baseMap[size] || baseMap.md;
   const numericScale = Number(scale);
   const clampedScale = Number.isFinite(numericScale)
     ? Math.max(0.75, Math.min(1.5, numericScale))
     : 1;
   const px = Math.round(basePx * clampedScale);
-  const initialsFontPx = Math.max(10, Math.round(px * 0.32));
+  const initialsFontPx = Math.max(10, Math.round(px * (frameless ? 0.38 : 0.32)));
+
+  if (frameless) {
+    return (
+      <div
+        style={{
+          width: `${px}px`,
+          height: `${px}px`,
+          fontSize: `${initialsFontPx}px`,
+        }}
+        className={`flex shrink-0 items-center justify-center font-semibold text-zinc-300 ${className}`}
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={name ? `${name} icon` : 'App icon'}
+            className="h-full w-full object-contain"
+            loading="lazy"
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <span className="font-mono tracking-tight">{initials}</span>
+        )}
+      </div>
+    );
+  }
+
   const radiusClass = size === 'sm' ? 'rounded-lg' : 'rounded-xl';
 
   return (

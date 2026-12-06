@@ -2,7 +2,7 @@ export const CARD_SIZE_OPTIONS = [
   {
     id: 'icon',
     label: 'Icon Only',
-    desc: 'Compact icon-focused tiles for high-density grids',
+    desc: 'Compact square tiles (~96px) with icon and centered label',
   },
   {
     id: 'medium',
@@ -64,24 +64,32 @@ export function getContainerWidthClass(margin = 'md') {
 }
 
 export function getCardGridStyle(
-  cardSize = 'medium',
+  cardSize = 'icon',
   { compact = false, textScale = 1, iconScale = 1 } = {}
 ) {
   const baseMin =
     cardSize === 'icon'
       ? compact
-        ? 112
-        : 128
+        ? 88
+        : 96
       : cardSize === 'large'
         ? compact
-          ? 290
-          : 320
+          ? 285
+          : 310
         : compact
-          ? 225
-          : 250;
+          ? 220
+          : 240;
 
-  const avgScale = ((Number(textScale) || 1) + (Number(iconScale) || 1)) / 2;
-  const factor = Math.max(0.85, Math.min(1.25, avgScale));
+  const tScale = Number(textScale) || 1;
+  const iScale = Number(iconScale) || 1;
+  const rawFactor =
+    cardSize === 'icon'
+      ? Math.max(tScale, iScale)
+      : (tScale + iScale) / 2;
+  const factor =
+    cardSize === 'icon'
+      ? Math.max(0.85, Math.min(1.45, rawFactor))
+      : Math.max(0.85, Math.min(1.25, rawFactor));
   const minPx = Math.round(baseMin * factor);
 
   return {

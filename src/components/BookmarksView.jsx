@@ -18,7 +18,15 @@ function BookmarkCardIcon({ bookmark, size = 'sm', scale = 1 }) {
   const customIcon = (bookmark.icon || '').trim();
   const host = extractHostname(bookmark.url);
   const resolved = customIcon || (host ? `/api/favicon?host=${encodeURIComponent(host)}` : '');
-  return <AppIcon icon={resolved} name={bookmark.title} size={size} scale={scale} />;
+  return (
+    <AppIcon
+      icon={resolved}
+      name={bookmark.title}
+      size={size}
+      scale={scale}
+      frameless
+    />
+  );
 }
 
 export default function BookmarksView({
@@ -207,7 +215,7 @@ export default function BookmarksView({
     >
       {(prefs) => {
         const compact = prefs.card_density === 'compact';
-        const cardSize = prefs.card_size || 'medium';
+        const cardSize = prefs.card_size || 'icon';
         const showDescriptions = prefs.show_descriptions !== false;
         const openNewTab = prefs.open_in_new_tab !== false;
         const textScale = Number(prefs.text_scale) || 1;
@@ -219,10 +227,12 @@ export default function BookmarksView({
         });
         const gridGapClass =
           cardSize === 'icon'
-            ? 'gap-3'
+            ? compact
+              ? 'gap-2'
+              : 'gap-2.5'
             : cardSize === 'large'
-              ? 'gap-4'
-              : 'gap-3.5';
+              ? 'gap-3.5'
+              : 'gap-3';
 
         return (
           <div>
@@ -285,19 +295,13 @@ export default function BookmarksView({
               <div className="space-y-8">
                 {grouped.map(([cat, items]) => (
                   <section key={cat}>
-                    <div className="mb-3 flex items-center gap-2">
+                    <div className="mb-3 flex items-center">
                       <h2
                         style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
                         className="font-mono font-semibold uppercase tracking-wider text-zinc-400"
                       >
                         {cat}
                       </h2>
-                      <span
-                        style={{ fontSize: `${(0.6875 * textScale).toFixed(4)}rem` }}
-                        className="font-mono text-zinc-600"
-                      >
-                        ({items.length})
-                      </span>
                     </div>
 
                     <div
@@ -310,28 +314,30 @@ export default function BookmarksView({
                         const iconSize =
                           cardSize === 'icon'
                             ? compact
-                              ? 'sm'
-                              : 'md'
+                              ? 'md'
+                              : 'lg'
                             : cardSize === 'large'
                               ? compact
-                                ? 'md'
-                                : 'lg'
-                              : 'sm';
+                                ? 'lg'
+                                : 'xl'
+                              : compact
+                                ? 'sm'
+                                : 'md';
 
                         const wrapperRadius =
                           cardSize === 'large' ? 'rounded-2xl' : 'rounded-xl';
                         const wrapperPadding =
                           cardSize === 'icon'
                             ? compact
-                              ? 'px-2.5 py-3'
-                              : 'px-3 py-4'
+                              ? 'aspect-square px-1.5 py-2'
+                              : 'aspect-square px-2 py-2.5'
                             : cardSize === 'large'
                               ? compact
                                 ? 'p-4'
                                 : 'p-5'
                               : compact
-                                ? 'p-3.5'
-                                : 'p-4';
+                                ? 'p-3'
+                                : 'p-3.5';
 
                         return (
                           <div
@@ -344,7 +350,7 @@ export default function BookmarksView({
                             onDrop={() => {
                               if (reordering) handleDrop(bookmark.id);
                             }}
-                            className={`group relative border bg-zinc-900/75 transition ${wrapperRadius} ${
+                            className={`group relative overflow-hidden border bg-zinc-900/75 transition ${wrapperRadius} ${
                               reordering
                                 ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
                                 : 'border-zinc-800/90 hover:border-zinc-700 hover:bg-zinc-900'
@@ -356,7 +362,7 @@ export default function BookmarksView({
                               rel={openNewTab ? 'noopener noreferrer' : undefined}
                               className={
                                 cardSize === 'icon'
-                                  ? 'flex flex-col items-center justify-center gap-2 text-center'
+                                  ? 'flex h-full w-full flex-col items-center justify-center gap-2 text-center'
                                   : `flex items-start ${cardSize === 'large' ? 'gap-4' : 'gap-3'}`
                               }
                             >
@@ -368,9 +374,9 @@ export default function BookmarksView({
                               {cardSize === 'icon' ? (
                                 <h3
                                   style={{
-                                    fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
+                                    fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
                                   }}
-                                  className="w-full truncate font-medium text-zinc-100 group-hover:text-zinc-50"
+                                  className="w-full truncate font-medium leading-tight text-zinc-200 group-hover:text-zinc-50"
                                 >
                                   {bookmark.title}
                                 </h3>
