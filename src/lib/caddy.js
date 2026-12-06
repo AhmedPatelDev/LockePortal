@@ -52,9 +52,10 @@ function isManagedMarkerLine(line) {
  */
 export function stripManagedRoutes(raw) {
   if (typeof raw !== 'string') return '';
-  const lines = raw.replace(/\r\n/g, '\n').split('\n');
+  const cleaned = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const lines = cleaned.split('\n');
   const index = lines.findIndex(isManagedMarkerLine);
-  if (index === -1) return raw.replace(/\r\n/g, '\n');
+  if (index === -1) return cleaned;
   return lines.slice(0, index).join('\n').trimEnd();
 }
 
@@ -468,14 +469,26 @@ export async function loadCaddyfile(caddyfileContent, adminUrl) {
 }
 
 function resolveCaddyPath(filePath) {
-  return path.resolve(
-    /*turbopackIgnore: true*/ String(filePath || DEFAULT_CADDY_FILE_PATH).trim()
-  );
+  const normalized =
+    typeof filePath === 'string' && filePath.trim()
+      ? filePath.trim()
+      : DEFAULT_CADDY_FILE_PATH;
+  return path.resolve(/*turbopackIgnore: true*/ normalized);
+}
+
+function statSafe(targetPath) {
+  try {
+    return fs.statSync(/*turbopackIgnore: true*/ targetPath);
+  } catch {
+    return null;
+  }
 }
 
 function canWritePath(targetPath) {
   try {
-    if (fs.existsSync(targetPath)) {
+    const stat = statSafe(targetPath);
+    if (stat) {
+      if (stat.isDirectory()) return false;
       fs.accessSync(targetPath, fs.constants.W_OK);
       return true;
     }
@@ -488,19 +501,22 @@ function canWritePath(targetPath) {
 
 export function inspectCaddyfile(filePath = DEFAULT_CADDY_FILE_PATH) {
   const resolved = resolveCaddyPath(filePath);
-  const exists = fs.existsSync(resolved);
+  const stat = statSafe(resolved);
+  const exists = Boolean(stat);
+  const isDirectory = Boolean(stat?.isDirectory());
   const siblingBackup = `${resolved}.bak`;
   const fallbackBackup = path.join(getDataDir(), 'Caddyfile.bak');
 
   let backup = { path: siblingBackup, exists: false };
   for (const candidate of [siblingBackup, fallbackBackup]) {
     try {
-      const stat = fs.statSync(/*turbopackIgnore: true*/ candidate);
+      const backupStat = fs.statSync(/*turbopackIgnore: true*/ candidate);
+      if (backupStat.isDirectory()) continue;
       backup = {
         path: candidate,
         exists: true,
-        bytes: stat.size,
-        modified: stat.mtime.toISOString(),
+        bytes: backupStat.size,
+        modified: backupStat.mtime.toISOString(),
       };
       break;
     } catch {
@@ -511,21 +527,37 @@ export function inspectCaddyfile(filePath = DEFAULT_CADDY_FILE_PATH) {
   return {
     path: resolved,
     exists,
-    writable: canWritePath(resolved),
+    isDirectory,
+    writable: isDirectory ? false : canWritePath(resolved),
     backup,
   };
 }
 
 export function readBaseCaddyfile(filePath = DEFAULT_CADDY_FILE_PATH) {
   const targetPath = resolveCaddyPath(filePath);
+  const stat = statSafe(targetPath);
 
-  if (!fs.existsSync(targetPath)) {
+  if (!stat) {
     return {
       ok: true,
       path: targetPath,
       content: '',
       exists: false,
+      isDirectory: false,
       writable: canWritePath(targetPath),
+    };
+  }
+
+  if (stat.isDirectory()) {
+    return {
+      ok: false,
+      status: 400,
+      path: targetPath,
+      content: '',
+      exists: true,
+      isDirectory: true,
+      writable: false,
+      error: `Caddyfile path ${targetPath} is a directory, not a file. Create the Caddyfile on disk before mounting or pointing to it.`,
     };
   }
 
@@ -536,6 +568,7 @@ export function readBaseCaddyfile(filePath = DEFAULT_CADDY_FILE_PATH) {
       path: targetPath,
       content: normalizeBaseText(raw),
       exists: true,
+      isDirectory: false,
       writable: canWritePath(targetPath),
     };
   } catch (err) {
@@ -545,6 +578,8 @@ export function readBaseCaddyfile(filePath = DEFAULT_CADDY_FILE_PATH) {
       path: targetPath,
       content: '',
       exists: true,
+      isDirectory: false,
+      writable: false,
       error: `Could not read Caddyfile at ${targetPath} (${err?.code || err?.message || 'read failed'}).`,
     };
   }
@@ -582,6 +617,74 @@ function writeFileAtomically(targetPath, content) {
     // Single-file bind mounts in Docker cannot be renamed over; write directly
     fs.writeFileSync(targetPath, content, 'utf8');
   }
+}
+
+/**
+ * Compile -> Backup (.bak) -> Atomic Write without reloading Caddy.
+ */
+export async function saveCompiledCaddyfile({
+  baseCaddyfile = '',
+  routes = [],
+  filePath = DEFAULT_CADDY_FILE_PATH,
+}) {
+  return withCaddyLock(async () => {
+    const targetPath = resolveCaddyPath(filePath);
+    const stat = statSafe(targetPath);
+
+    if (stat?.isDirectory()) {
+      const dirMsg = `Caddyfile path ${targetPath} is a directory, not a file. Create the Caddyfile on disk before mounting or pointing to it.`;
+      return {
+        ok: false,
+        status: 400,
+        stage: 'write',
+        error: dirMsg,
+        errors: [{ message: dirMsg }],
+        warnings: [],
+      };
+    }
+
+    const baseText = normalizeBaseText(baseCaddyfile);
+    const compiled = compileCaddyfile(baseText, routes);
+
+    const targetExisted = Boolean(stat);
+    let previousTarget = null;
+    let backupPath = null;
+    let written = false;
+
+    try {
+      if (targetExisted) {
+        previousTarget = fs.readFileSync(targetPath, 'utf8');
+      }
+      if (!targetExisted || previousTarget !== compiled) {
+        if (targetExisted && previousTarget !== null) {
+          backupPath = writeBackupFile(targetPath, previousTarget);
+        }
+        writeFileAtomically(targetPath, compiled);
+        written = true;
+      }
+    } catch (err) {
+      const writeMsg = `Could not write Caddyfile at ${targetPath} (${err?.code || err?.message || 'write failed'}).`;
+      return {
+        ok: false,
+        status: err?.code === 'EACCES' || err?.code === 'EROFS' ? 403 : 500,
+        stage: 'write',
+        error: writeMsg,
+        errors: [{ message: writeMsg }],
+        warnings: [],
+        compiled,
+      };
+    }
+
+    return {
+      ok: true,
+      written,
+      compiled,
+      baseCaddyfile: baseText,
+      backupPath,
+      warnings: [],
+      file: inspectCaddyfile(targetPath),
+    };
+  });
 }
 
 /**
@@ -636,17 +739,37 @@ export async function compileAndDeployCaddy({
       };
     }
 
-    // 2. Backup previous Caddyfile and write new one
-    const targetExisted = fs.existsSync(targetPath);
+    // 2. Backup previous Caddyfile and write new one (only when disk content differs)
+    const stat = statSafe(targetPath);
+    if (stat?.isDirectory()) {
+      const dirMsg = `Caddyfile path ${targetPath} is a directory, not a file. Create the Caddyfile on disk before mounting or pointing to it.`;
+      return {
+        ok: false,
+        status: 400,
+        stage: 'write',
+        error: dirMsg,
+        errors: [{ message: dirMsg }],
+        warnings: adaptWarnings,
+        compiled,
+      };
+    }
+
+    const targetExisted = Boolean(stat);
     let previousTarget = null;
     let backupPath = null;
+    let wroteFile = false;
 
     try {
       if (targetExisted) {
         previousTarget = fs.readFileSync(targetPath, 'utf8');
-        backupPath = writeBackupFile(targetPath, previousTarget);
       }
-      writeFileAtomically(targetPath, compiled);
+      if (!targetExisted || previousTarget !== compiled) {
+        if (targetExisted && previousTarget !== null) {
+          backupPath = writeBackupFile(targetPath, previousTarget);
+        }
+        writeFileAtomically(targetPath, compiled);
+        wroteFile = true;
+      }
     } catch (err) {
       const writeMsg = `Could not write Caddyfile at ${targetPath} (${err?.code || err?.message || 'write failed'}).`;
       return {
@@ -660,20 +783,22 @@ export async function compileAndDeployCaddy({
       };
     }
 
-    // 3. Reload via POST /load, rolling back on failure
+    // 3. Reload via POST /load, rolling back on failure if we wrote to disk
     try {
       await loadCaddyfile(compiled, adminUrl);
     } catch (err) {
       let rolledBack = false;
-      try {
-        if (targetExisted && previousTarget !== null) {
-          fs.writeFileSync(targetPath, previousTarget, 'utf8');
-        } else if (!targetExisted && fs.existsSync(targetPath)) {
-          fs.unlinkSync(targetPath);
+      if (wroteFile) {
+        try {
+          if (targetExisted && previousTarget !== null) {
+            fs.writeFileSync(targetPath, previousTarget, 'utf8');
+          } else if (!targetExisted && fs.existsSync(targetPath)) {
+            fs.unlinkSync(targetPath);
+          }
+          rolledBack = true;
+        } catch {
+          rolledBack = false;
         }
-        rolledBack = true;
-      } catch {
-        rolledBack = false;
       }
 
       return {

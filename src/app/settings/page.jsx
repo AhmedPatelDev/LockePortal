@@ -103,6 +103,7 @@ export default async function SettingsPage({ searchParams }) {
       initialCaddy: {
         settings: caddySettings,
         baseCaddyfile: baseRead.content || '',
+        baseReadError: baseRead.ok ? null : baseRead.error,
         file: inspectCaddyfile(caddySettings.filePath),
         activeRoutesCount: activeApps.length,
         compiledPreview: compileCaddyfile(baseRead.content || '', activeApps),
