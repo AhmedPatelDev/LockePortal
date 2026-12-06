@@ -11,10 +11,10 @@ const BASE_SIZE_PX = {
 };
 
 const SOFT_SIZE_PX = {
-  sm: 34,
-  md: 40,
-  lg: 44,
-  xl: 50,
+  sm: 30,
+  md: 36,
+  lg: 42,
+  xl: 48,
 };
 
 const FRAMELESS_SIZE_PX = {

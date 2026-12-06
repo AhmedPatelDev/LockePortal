@@ -125,8 +125,8 @@ export default function PortalView({
         const gridGapClass =
           cardSize === 'icon'
             ? compact
-              ? 'gap-2'
-              : 'gap-2.5'
+              ? 'gap-1.5'
+              : 'gap-2'
             : cardSize === 'large'
               ? 'gap-3.5'
               : 'gap-3';
@@ -217,12 +217,17 @@ export default function PortalView({
                             app.health_check_url && app.health_check_url.trim()
                           );
 
+                        const isHealthIssue =
+                          status === 'offline' ||
+                          (status === 'unknown' &&
+                            Boolean(health?.detail) &&
+                            health.detail !== 'Pending' &&
+                            health.detail !== 'Checking');
+
                         const cornerClass =
-                          status === 'online'
-                            ? 'bg-emerald-400'
-                            : status === 'offline'
-                              ? 'bg-red-500'
-                              : 'bg-zinc-600/60';
+                          status === 'offline'
+                            ? 'bg-red-500'
+                            : 'bg-amber-400';
 
                         const hasDescription = Boolean(
                           cardSize !== 'icon' &&
@@ -233,8 +238,8 @@ export default function PortalView({
                         const iconSize =
                           cardSize === 'icon'
                             ? compact
-                              ? 'md'
-                              : 'lg'
+                              ? 'sm'
+                              : 'md'
                             : cardSize === 'large'
                               ? compact
                                 ? 'lg'
@@ -245,14 +250,14 @@ export default function PortalView({
 
                         const cardLayoutClass =
                           cardSize === 'icon'
-                            ? `aspect-square flex-col items-center justify-center gap-2 rounded-2xl border-zinc-800/70 bg-zinc-900/80 hover:border-zinc-700/80 text-center ${
-                                compact ? 'px-1.5 py-2' : 'px-2 py-2.5'
+                            ? `aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border-zinc-800/35 bg-zinc-900/80 hover:border-zinc-700/50 text-center ${
+                                compact ? 'px-1 py-1.5' : 'px-1.5 py-2'
                               }`
                             : cardSize === 'large'
-                              ? `gap-4 rounded-2xl border-zinc-800/90 bg-zinc-900/75 hover:border-zinc-700 ${
+                              ? `gap-4 rounded-2xl border-zinc-800/35 bg-zinc-900/75 hover:border-zinc-700/50 ${
                                   hasDescription ? 'items-start' : 'items-center'
                                 } ${compact ? 'p-4' : 'p-5'}`
-                              : `gap-3 rounded-xl border-zinc-800/90 bg-zinc-900/75 hover:border-zinc-700 ${
+                              : `gap-3 rounded-xl border-zinc-800/35 bg-zinc-900/75 hover:border-zinc-700/50 ${
                                   hasDescription ? 'items-start' : 'items-center'
                                 } ${compact ? 'p-3' : 'p-3.5'}`;
 
@@ -267,27 +272,24 @@ export default function PortalView({
                             rel={openNewTab ? 'noopener noreferrer' : undefined}
                             className={`group relative flex overflow-hidden border transition hover:bg-zinc-900 ${cardLayoutClass}`}
                           >
-                            {isAdmin && showHealthDots && hasHealthCheck && (
-                              <span
-                                data-health-corner={status}
-                                title={
-                                  status === 'online' && health?.latency != null
-                                    ? `Online (${health.latency} ms)`
-                                    : health?.detail || status
-                                }
-                                aria-label={
-                                  status === 'online'
-                                    ? 'Service online'
-                                    : status === 'offline'
+                            {isAdmin &&
+                              showHealthDots &&
+                              hasHealthCheck &&
+                              isHealthIssue && (
+                                <span
+                                  data-health-corner={status}
+                                  title={health?.detail || status}
+                                  aria-label={
+                                    status === 'offline'
                                       ? 'Service offline'
-                                      : 'Service status unknown'
-                                }
-                                style={{
-                                  clipPath: 'polygon(0 0, 100% 0, 100% 100%)',
-                                }}
-                                className={`pointer-events-auto absolute right-0 top-0 ${cornerSizeClass} ${cornerClass}`}
-                              />
-                            )}
+                                      : 'Service unhealthy'
+                                  }
+                                  style={{
+                                    clipPath: 'polygon(0 0, 100% 0, 100% 100%)',
+                                  }}
+                                  className={`pointer-events-auto absolute right-0 top-0 ${cornerSizeClass} ${cornerClass}`}
+                                />
+                              )}
 
                             <AppIcon
                               icon={app.icon}
@@ -300,7 +302,7 @@ export default function PortalView({
                             {cardSize === 'icon' ? (
                               <h3
                                 style={{
-                                  fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
+                                  fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
                                 }}
                                 className="w-full truncate font-medium leading-tight text-zinc-100 group-hover:text-zinc-50"
                               >

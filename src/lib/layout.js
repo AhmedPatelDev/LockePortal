@@ -2,7 +2,7 @@ export const CARD_SIZE_OPTIONS = [
   {
     id: 'icon',
     label: 'Icon Only',
-    desc: 'Compact square tiles (~96px) with icon and centered label',
+    desc: 'Compact square tiles (~80px) with icon and centered label',
   },
   {
     id: 'medium',
@@ -70,8 +70,8 @@ export function getCardGridStyle(
   const baseMin =
     cardSize === 'icon'
       ? compact
-        ? 88
-        : 96
+        ? 74
+        : 82
       : cardSize === 'large'
         ? compact
           ? 285

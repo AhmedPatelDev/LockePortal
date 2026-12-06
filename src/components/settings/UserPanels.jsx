@@ -153,7 +153,7 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
           {
             key: 'show_health_dots',
             title: 'Show Live Health Indicators',
-            desc: 'Display top-right green/red corner status triangles on monitored Portal and Service cards.',
+            desc: 'Display a top-right corner indicator on monitored Portal and Service cards only when a service is offline or unhealthy.',
           },
         ]
       : []),
@@ -470,37 +470,37 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
           {cardSize === 'icon' ? (
             (() => {
               const previewPx = Math.max(
-                82,
+                70,
                 Math.min(
-                  118,
+                  108,
                   Math.round(
-                    (compact ? 86 : 94) * Math.max(textScale, iconScale)
+                    (compact ? 74 : 82) * Math.max(textScale, iconScale)
                   )
                 )
               );
               return (
                 <div
                   style={{ width: `${previewPx}px`, height: `${previewPx}px` }}
-                  className={`relative flex flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-zinc-800/70 bg-zinc-900/85 text-center ${
-                    compact ? 'px-1.5 py-2' : 'px-2 py-2.5'
+                  className={`relative flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-zinc-800/35 bg-zinc-900/85 text-center ${
+                    compact ? 'px-1 py-1.5' : 'px-1.5 py-2'
                   }`}
                 >
                   {isAdmin && prefs.show_health_dots !== false && (
                     <span
                       aria-hidden="true"
                       style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                      className="absolute right-0 top-0 h-5 w-5 bg-emerald-400"
+                      className="absolute right-0 top-0 h-5 w-5 bg-red-500"
                     />
                   )}
                   <AppIcon
                     icon="di:home-assistant"
                     name="Home Assistant"
-                    size={compact ? 'md' : 'lg'}
+                    size={compact ? 'sm' : 'md'}
                     scale={iconScale}
                     variant="soft"
                   />
                   <div
-                    style={{ fontSize: `${(0.8125 * textScale).toFixed(4)}rem` }}
+                    style={{ fontSize: `${(0.75 * textScale).toFixed(4)}rem` }}
                     className="w-full truncate font-medium leading-tight text-zinc-100"
                   >
                     Home Assistant
@@ -511,7 +511,7 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
           ) : (
             <div className={cardSize === 'large' ? 'max-w-[300px]' : 'max-w-[240px]'}>
               <div
-                className={`relative flex overflow-hidden border border-zinc-800/90 bg-zinc-900/80 ${
+                className={`relative flex overflow-hidden border border-zinc-800/35 bg-zinc-900/80 ${
                   cardSize === 'large' ? 'gap-4 rounded-2xl' : 'gap-3 rounded-xl'
                 } ${prefs.show_descriptions !== false ? 'items-start' : 'items-center'} ${
                   cardSize === 'large'
@@ -527,7 +527,7 @@ export function UserAppearancePanel({ prefs, onChange, isAdmin = false }) {
                   <span
                     aria-hidden="true"
                     style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                    className={`absolute right-0 top-0 bg-emerald-400 ${
+                    className={`absolute right-0 top-0 bg-red-500 ${
                       cardSize === 'large' ? 'h-5 w-5' : 'h-4 w-4'
                     }`}
                   />

@@ -228,8 +228,8 @@ export default function BookmarksView({
         const gridGapClass =
           cardSize === 'icon'
             ? compact
-              ? 'gap-2'
-              : 'gap-2.5'
+              ? 'gap-1.5'
+              : 'gap-2'
             : cardSize === 'large'
               ? 'gap-3.5'
               : 'gap-3';
@@ -314,8 +314,8 @@ export default function BookmarksView({
                         const iconSize =
                           cardSize === 'icon'
                             ? compact
-                              ? 'md'
-                              : 'lg'
+                              ? 'sm'
+                              : 'md'
                             : cardSize === 'large'
                               ? compact
                                 ? 'lg'
@@ -330,13 +330,13 @@ export default function BookmarksView({
                             : 'rounded-xl';
                         const wrapperSurface =
                           cardSize === 'icon'
-                            ? 'border-zinc-800/70 bg-zinc-900/80 hover:border-zinc-700/80'
-                            : 'border-zinc-800/90 bg-zinc-900/75 hover:border-zinc-700';
+                            ? 'border-zinc-800/35 bg-zinc-900/80 hover:border-zinc-700/50'
+                            : 'border-zinc-800/35 bg-zinc-900/75 hover:border-zinc-700/50';
                         const wrapperPadding =
                           cardSize === 'icon'
                             ? compact
-                              ? 'aspect-square px-1.5 py-2'
-                              : 'aspect-square px-2 py-2.5'
+                              ? 'aspect-square px-1 py-1.5'
+                              : 'aspect-square px-1.5 py-2'
                             : cardSize === 'large'
                               ? compact
                                 ? 'p-4'
@@ -368,7 +368,7 @@ export default function BookmarksView({
                               rel={openNewTab ? 'noopener noreferrer' : undefined}
                               className={
                                 cardSize === 'icon'
-                                  ? 'flex h-full w-full flex-col items-center justify-center gap-2 text-center'
+                                  ? 'flex h-full w-full flex-col items-center justify-center gap-1.5 text-center'
                                   : `flex items-start ${cardSize === 'large' ? 'gap-4' : 'gap-3'}`
                               }
                             >
@@ -380,7 +380,7 @@ export default function BookmarksView({
                               {cardSize === 'icon' ? (
                                 <h3
                                   style={{
-                                    fontSize: `${(0.8125 * textScale).toFixed(4)}rem`,
+                                    fontSize: `${(0.75 * textScale).toFixed(4)}rem`,
                                   }}
                                   className="w-full truncate font-medium leading-tight text-zinc-100 group-hover:text-zinc-50"
                                 >
