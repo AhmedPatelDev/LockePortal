@@ -24,13 +24,16 @@ export default function ParticleBackground({
     ).matches;
 
     let particleColor = 'rgba(228, 228, 231, 0.75)';
+    let particleColorAlt = '';
     let linkColor = 'rgba(161, 161, 170, 0.35)';
 
     function readThemeColors() {
       const styles = getComputedStyle(document.documentElement);
       const pCol = styles.getPropertyValue('--lp-particle-color').trim();
+      const pAlt = styles.getPropertyValue('--lp-particle-color-alt').trim();
       const lCol = styles.getPropertyValue('--lp-particle-link').trim();
       if (pCol) particleColor = pCol;
+      particleColorAlt = pAlt || '';
       if (lCol) linkColor = lCol;
     }
 
@@ -65,7 +68,7 @@ export default function ParticleBackground({
 
     const safeCount = Math.max(15, Math.min(140, Math.round(Number(count) || 60)));
     const safeSpeed = Math.max(0.1, Math.min(2.0, Number(speed) || 0.6));
-    const particles = Array.from({ length: safeCount }, () => {
+    const particles = Array.from({ length: safeCount }, (_, i) => {
       const angle = Math.random() * Math.PI * 2;
       const velocity = (0.25 + Math.random() * 0.75) * safeSpeed;
       return {
@@ -74,6 +77,7 @@ export default function ParticleBackground({
         vx: Math.cos(angle) * velocity,
         vy: Math.sin(angle) * velocity,
         radius: 1 + Math.random() * 1.4,
+        useAlt: i % 2 === 1,
       };
     });
 
@@ -97,7 +101,8 @@ export default function ParticleBackground({
 
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fillStyle = particleColor;
+        ctx.fillStyle =
+          p.useAlt && particleColorAlt ? particleColorAlt : particleColor;
         ctx.fill();
       }
 

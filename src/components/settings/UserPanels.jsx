@@ -8,7 +8,7 @@ import {
   GRID_MARGIN_OPTIONS,
 } from '@/lib/layout';
 import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
-import { THEMES } from '@/lib/themes';
+import { THEME_TIERS, THEMES } from '@/lib/themes';
 
 export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
   return (
@@ -118,16 +118,15 @@ export function UserAppearancePanel({
   advancedMode = false,
   onToggleAdvanced,
 }) {
-  const accents = [
-    { id: 'zinc', label: 'Neutral Zinc', swatch: 'bg-zinc-400' },
-    { id: 'emerald', label: 'Emerald', swatch: 'bg-emerald-400' },
-    { id: 'sky', label: 'Sky', swatch: 'bg-sky-400' },
-    { id: 'amber', label: 'Amber', swatch: 'bg-amber-400' },
-    { id: 'rose', label: 'Rose', swatch: 'bg-rose-400' },
-    { id: 'indigo', label: 'Indigo', swatch: 'bg-indigo-400' },
-  ];
+  const [themeTierFilter, setThemeTierFilter] = useState('all');
 
   const activeTheme = prefs.theme || 'dark';
+  const filteredThemes =
+    themeTierFilter === 'all'
+      ? THEMES
+      : THEMES.filter((t) => t.tier === themeTierFilter);
+  const activeTierMeta =
+    THEME_TIERS.find((tier) => tier.id === themeTierFilter) || THEME_TIERS[0];
   const cardSize = prefs.card_size || 'icon';
   const cardGap = Number(prefs.card_gap) || 10;
   const gridMargin = prefs.grid_margin || 'md';
@@ -174,20 +173,83 @@ export function UserAppearancePanel({
   return (
     <div className="space-y-6">
       {/* Theme Selector Grid */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
-        <h3 className="text-sm font-semibold text-zinc-100">Theme</h3>
-        <p className="mt-1 text-xs text-zinc-400">
-          Select an application-wide palette. Changes preview live across the workspace.
+      <div className="lp-panel rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-100">Theme</h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Each theme bundles its own palette, accent glow, and optional structural styling.
+            </p>
+          </div>
+
+          {/* Theme Tier Filter Tabs */}
+          <div
+            role="tablist"
+            aria-label="Filter themes by complexity"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-zinc-800 bg-zinc-950/90 p-1"
+          >
+            {THEME_TIERS.map((tier) => {
+              const active = themeTierFilter === tier.id;
+              const count =
+                tier.id === 'all'
+                  ? THEMES.length
+                  : THEMES.filter((t) => t.tier === tier.id).length;
+              return (
+                <button
+                  key={tier.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-theme-tier-tab={tier.id}
+                  onClick={() => setThemeTierFilter(tier.id)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    active
+                      ? 'bg-zinc-800 text-zinc-100 shadow-xs'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <span>{tier.label}</span>
+                  <span className="font-mono text-[10px] text-zinc-500">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="mt-3 text-[11px] text-zinc-500">
+          {activeTierMeta.description}
         </p>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {THEMES.map((t) => {
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredThemes.map((t) => {
             const active = activeTheme === t.id;
+            const hasDualAccent = Boolean(
+              t.swatches.accentSecondary &&
+                t.swatches.accentSecondary !== t.swatches.accent
+            );
+            const swatchBorderStyle =
+              t.tier === 'integrated' && hasDualAccent
+                ? {
+                    backgroundColor: t.swatches.bg,
+                    borderTopColor: t.swatches.accent,
+                    borderLeftColor: t.swatches.accent,
+                    borderRightColor: t.swatches.accentSecondary,
+                    borderBottomColor: t.swatches.accentSecondary,
+                    boxShadow: `inset 0 0 12px -6px ${t.swatches.accent}, inset 0 0 12px -6px ${t.swatches.accentSecondary}`,
+                  }
+                : {
+                    backgroundColor: t.swatches.bg,
+                    borderColor: t.swatches.border,
+                  };
             return (
               <button
                 key={t.id}
                 type="button"
                 aria-pressed={active}
+                data-theme-option={t.id}
+                data-theme-tier={t.tier}
                 onClick={() => onChange({ theme: t.id })}
                 className={`group cursor-pointer rounded-xl border p-3.5 text-left transition ${
                   active
@@ -198,37 +260,57 @@ export function UserAppearancePanel({
                 {/* Mini Swatch Preview Bar */}
                 <div
                   className="mb-3 flex h-12 items-center justify-between rounded-lg border px-3"
-                  style={{
-                    backgroundColor: t.swatches.bg,
-                    borderColor: t.swatches.border,
-                  }}
+                  style={swatchBorderStyle}
                 >
                   <div className="flex items-center gap-2">
                     <span
                       className="h-5 w-8 rounded border"
-                      style={{
-                        backgroundColor: t.swatches.surface,
-                        borderColor: t.swatches.border,
-                      }}
+                      style={
+                        t.tier === 'integrated' && hasDualAccent
+                          ? {
+                              backgroundColor: t.swatches.surface,
+                              borderTopColor: t.swatches.accent,
+                              borderLeftColor: t.swatches.accent,
+                              borderRightColor: t.swatches.accentSecondary,
+                              borderBottomColor: t.swatches.accentSecondary,
+                            }
+                          : {
+                              backgroundColor: t.swatches.surface,
+                              borderColor: t.swatches.border,
+                            }
+                      }
                     />
                     <span
                       className="h-2 w-10 rounded-full"
                       style={{ backgroundColor: t.swatches.text, opacity: 0.85 }}
                     />
                   </div>
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: t.swatches.accent }}
-                  />
+                  <div className="flex items-center gap-1">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: t.swatches.accent }}
+                    />
+                    {hasDualAccent && (
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: t.swatches.accentSecondary }}
+                      />
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-zinc-100">
+                  <span className="truncate text-xs font-semibold text-zinc-100">
                     {t.name}
                   </span>
-                  <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                    {t.mode}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] capitalize text-zinc-400">
+                      {t.tier}
+                    </span>
+                    <span className="rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                      {t.mode}
+                    </span>
+                  </div>
                 </div>
                 <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-400">
                   {t.description}
@@ -352,39 +434,6 @@ export function UserAppearancePanel({
         )}
       </div>
 
-      {/* Accent Color (Advanced) */}
-      {advancedMode && (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
-          <h3 className="text-sm font-semibold text-zinc-100">Accent Color</h3>
-          <p className="mt-1 text-xs text-zinc-400">
-            Subtle tab underline and search focus ring accent across your workspace.
-          </p>
-
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {accents.map((item) => {
-              const active = prefs.theme_accent === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onChange({ theme_accent: item.id })}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition ${
-                    active
-                      ? 'border-zinc-400 bg-zinc-800/80'
-                      : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
-                  }`}
-                >
-                  <span className={`h-3.5 w-3.5 rounded-full ${item.swatch}`} />
-                  <span className="text-xs font-medium text-zinc-200">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Card Text & Icon Scale (Advanced) */}
       {advancedMode && (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
@@ -504,7 +553,7 @@ export function UserAppearancePanel({
                 return (
                   <div
                     style={{ width: `${previewPx}px`, height: `${previewPx}px` }}
-                    className={`relative flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-zinc-800/35 bg-zinc-900/85 text-center ${
+                    className={`lp-card relative flex flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-zinc-800/35 bg-zinc-900/85 text-center ${
                       compact ? 'px-1 py-1.5' : 'px-1.5 py-2'
                     }`}
                   >
@@ -534,7 +583,7 @@ export function UserAppearancePanel({
             ) : (
               <div className={cardSize === 'large' ? 'max-w-[300px]' : 'max-w-[240px]'}>
                 <div
-                  className={`relative flex overflow-hidden border border-zinc-800/35 bg-zinc-900/80 ${
+                  className={`lp-card relative flex overflow-hidden border border-zinc-800/35 bg-zinc-900/80 ${
                     cardSize === 'large' ? 'gap-4 rounded-2xl' : 'gap-3 rounded-xl'
                   } ${prefs.show_descriptions !== false ? 'items-start' : 'items-center'} ${
                     cardSize === 'large'
@@ -912,7 +961,7 @@ export function UserAppearancePanel({
       {!advancedMode && onToggleAdvanced && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/50 px-4 py-3 text-xs text-zinc-400">
           <span>
-            Showing Basic appearance settings · Switch to Advanced for text/icon scale, particle tuning, accent colors &amp; density.
+            Showing Basic appearance settings · Switch to Advanced for text/icon scale, particle tuning &amp; density.
           </span>
           <button
             type="button"

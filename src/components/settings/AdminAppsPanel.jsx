@@ -145,18 +145,18 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/70">
+      <div className="w-full overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-900/70">
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-zinc-800 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">App / Service</th>
-              <th className="px-4 py-3">Section</th>
-              <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3">Target URL</th>
-              <th className="px-4 py-3">Health</th>
-              <th className="px-4 py-3">Caddy</th>
-              <th className="px-4 py-3 text-right">Actions</th>
+              <th className="whitespace-nowrap px-3 py-2.5">Status</th>
+              <th className="whitespace-nowrap px-3 py-2.5">App / Service</th>
+              <th className="whitespace-nowrap px-3 py-2.5">Section</th>
+              <th className="whitespace-nowrap px-3 py-2.5">Category</th>
+              <th className="whitespace-nowrap px-3 py-2.5">Target URL</th>
+              <th className="whitespace-nowrap px-3 py-2.5">Health</th>
+              <th className="whitespace-nowrap px-3 py-2.5">Caddy</th>
+              <th className="whitespace-nowrap px-3 py-2.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800/80">
@@ -193,7 +193,7 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                     }`}
                   >
                     <td
-                      className="px-4 py-3"
+                      className="whitespace-nowrap px-3 py-2.5"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
@@ -223,7 +223,7 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                         />
                       </button>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2.5">
                       <div className="flex items-center gap-3">
                         <AppIcon icon={app.icon} name={app.name} size="sm" />
                         <div className="min-w-0">
@@ -243,17 +243,17 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-zinc-300">
+                    <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-zinc-300">
                       {app.section}
                     </td>
-                    <td className="px-4 py-3 text-xs text-zinc-300">
+                    <td className="whitespace-nowrap px-3 py-2.5 text-xs text-zinc-300">
                       {app.category}
                     </td>
-                    <td className="max-w-xs truncate px-4 py-3 font-mono text-xs text-zinc-400">
+                    <td className="max-w-[200px] truncate px-3 py-2.5 font-mono text-xs text-zinc-400 xl:max-w-xs 2xl:max-w-md">
                       {app.url}
                     </td>
                     <td
-                      className="px-4 py-3"
+                      className="whitespace-nowrap px-3 py-2.5"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {!hasCheck ? (
@@ -316,7 +316,7 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-3 py-2.5">
                       {!hasCaddy ? (
                         <span className="font-mono text-[11px] text-zinc-600">
                           Off
@@ -332,7 +332,7 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                       )}
                     </td>
                     <td
-                      className="px-4 py-3 text-right"
+                      className="whitespace-nowrap px-3 py-2.5 text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="inline-flex items-center gap-2">

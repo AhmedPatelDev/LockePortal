@@ -22,7 +22,7 @@ const USER_TABS = [
   {
     id: 'appearance',
     label: 'Appearance',
-    subtitle: 'Theme, background particles, accent color, and density',
+    subtitle: 'Theme, background particles, card layout, and scaling',
   },
   {
     id: 'page-widgets',
@@ -55,7 +55,7 @@ const ADMIN_TABS = [
   {
     id: 'auth',
     label: 'Authentication',
-    subtitle: 'Single Sign-On (OIDC) provider and admin group access',
+    subtitle: 'Single Sign-On provider and admin group access',
   },
   {
     id: 'system',
@@ -63,6 +63,9 @@ const ADMIN_TABS = [
     subtitle: 'Browser tab icon, global search & weather defaults, and JSON backups',
   },
 ];
+
+// Only show the Basic/Advanced toggle on tabs that actually expose additional controls in Advanced mode
+const ADVANCED_MODE_TABS = new Set(['appearance', 'page-widgets', 'auth', 'system']);
 
 export default function SettingsWorkspace({
   isBootstrap = false,
@@ -169,9 +172,10 @@ export default function SettingsWorkspace({
 
   const allTabs = [...USER_TABS, ...ADMIN_TABS];
   const currentMeta = allTabs.find((t) => t.id === activeTab) || ADMIN_TABS[3];
+  const showModeToggle = !isBootstrap && ADVANCED_MODE_TABS.has(activeTab);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1680px] flex-col lg:flex-row">
+    <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1920px] flex-col lg:flex-row">
       {/* Fixed Left Navigation Sidebar */}
       <aside className="w-full shrink-0 border-b border-zinc-800/90 bg-zinc-950/60 px-4 py-6 lg:w-64 lg:border-b-0 lg:border-r lg:px-5">
         {!isBootstrap && (
@@ -245,7 +249,7 @@ export default function SettingsWorkspace({
               </p>
             </div>
 
-            {!isBootstrap && (
+            {showModeToggle && (
               <div className="flex items-center gap-2.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1.5">
                 <button
                   type="button"
@@ -293,7 +297,7 @@ export default function SettingsWorkspace({
         </div>
 
         <div className="flex-1 px-6 py-6">
-          <div className="max-w-5xl">
+          <div className={activeTab === 'apps' ? 'w-full' : 'max-w-5xl'}>
             {prefsError && isUserTab && (
               <div className="mb-4 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-3 text-xs text-red-200">
                 {prefsError}

@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
-import { ACCENT_GLOW_STYLES } from '@/components/PrimaryTabs';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import { getCardGridStyle } from '@/lib/layout';
 import { buildSearchUrl } from '@/lib/search';
@@ -110,8 +109,6 @@ export default function PortalView({
         const uiScale = Number(prefs.ui_scale) || 1;
         const textScale = Number(prefs.text_scale) || 1;
         const iconScale = Number(prefs.icon_scale) || 1;
-        const accentStyle =
-          ACCENT_GLOW_STYLES[prefs.theme_accent] || ACCENT_GLOW_STYLES.zinc;
         const gridStyle = getCardGridStyle(cardSize, {
           compact,
           textScale,
@@ -146,11 +143,15 @@ export default function PortalView({
                         <>
                           <span
                             aria-hidden="true"
-                            className={`pointer-events-none absolute -inset-x-0.5 bottom-0 h-1.5 rounded-full opacity-55 blur-xs ${accentStyle.bar}`}
+                            style={{ background: 'var(--lp-accent-bar)' }}
+                            className="pointer-events-none absolute -inset-x-0.5 bottom-0 h-1.5 rounded-full opacity-55 blur-xs"
                           />
                           <span
-                            style={{ boxShadow: accentStyle.shadow }}
-                            className={`absolute inset-x-0 bottom-0 h-[2px] rounded-full ${accentStyle.bar}`}
+                            style={{
+                              background: 'var(--lp-accent-bar)',
+                              boxShadow: 'var(--lp-accent-glow)',
+                            }}
+                            className="absolute inset-x-0 bottom-0 h-[2px] rounded-full"
                           />
                         </>
                       )}
@@ -275,7 +276,7 @@ export default function PortalView({
                             href={app.url}
                             target={openNewTab ? '_blank' : undefined}
                             rel={openNewTab ? 'noopener noreferrer' : undefined}
-                            className={`group relative flex overflow-hidden border transition hover:bg-zinc-900 ${cardLayoutClass}`}
+                            className={`lp-card group relative flex overflow-hidden border transition hover:bg-zinc-900 ${cardLayoutClass}`}
                           >
                             {isAdmin &&
                               showHealthDots &&

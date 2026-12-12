@@ -230,7 +230,7 @@ export default function DashboardClient({
                     onDrop={() => {
                       if (reordering) handleDrop(widget.id);
                     }}
-                    className={`rounded-xl border bg-zinc-900/80 p-3 transition ${spanClass} ${
+                    className={`lp-panel rounded-xl border bg-zinc-900/80 p-3 transition ${spanClass} ${
                       reordering
                         ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
                         : 'border-zinc-800/80'

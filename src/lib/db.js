@@ -14,7 +14,6 @@ export const DEFAULT_USER_PREFERENCES = {
   landing_tab: 'portal',
   open_in_new_tab: true,
   theme: 'dark',
-  theme_accent: 'zinc',
   card_density: 'comfortable',
   card_size: 'icon',
   card_gap: 10,
@@ -560,7 +559,6 @@ export function upsertUser({ sub, username, email, groups, isAdmin }) {
   ).run(sub, username, email || null, groupsJson, isAdmin ? 1 : 0, now);
 }
 
-const VALID_ACCENTS = new Set(['zinc', 'emerald', 'sky', 'amber', 'rose', 'indigo']);
 const VALID_LANDING = new Set(['bookmarks', 'portal', 'services', 'dashboard']);
 const VALID_DENSITY = new Set(['compact', 'comfortable']);
 const VALID_CLOCK_FORMAT = new Set(['24h', '12h']);
@@ -600,9 +598,6 @@ export function normalizeUserPreferences(raw = {}) {
     theme: VALID_THEME_IDS.has(src.theme)
       ? src.theme
       : DEFAULT_USER_PREFERENCES.theme,
-    theme_accent: VALID_ACCENTS.has(src.theme_accent)
-      ? src.theme_accent
-      : DEFAULT_USER_PREFERENCES.theme_accent,
     card_density: VALID_DENSITY.has(src.card_density)
       ? src.card_density
       : DEFAULT_USER_PREFERENCES.card_density,

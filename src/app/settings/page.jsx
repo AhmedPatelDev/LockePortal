@@ -121,7 +121,7 @@ export default async function SettingsPage({ searchParams }) {
 
   return (
     <div className="min-h-screen bg-zinc-950">
-      <div className="mx-auto flex h-12 max-w-[1680px] items-center border-b border-zinc-800/80 px-4 sm:px-6">
+      <div className="mx-auto flex h-12 max-w-[1920px] items-center border-b border-zinc-800/80 px-4 sm:px-6">
         <Link
           href="/"
           className="text-xs font-medium text-zinc-400 transition hover:text-zinc-100"

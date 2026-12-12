@@ -68,7 +68,6 @@ export default function WorkspaceShell({
         <PrimaryTabs
           activeTab={activeTab}
           isAdmin={Boolean(session?.isAdmin)}
-          accent={preferences?.theme_accent || 'zinc'}
           uiScale={uiScale}
         />
 

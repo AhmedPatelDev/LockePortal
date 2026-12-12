@@ -4,15 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { resolveIconUrl } from '@/lib/icons';
 import { buildSearchUrl, resolveSearchEngine } from '@/lib/search';
 
-const ACCENT_RING = {
-  zinc: 'focus:border-zinc-500 focus:ring-zinc-500/30',
-  emerald: 'focus:border-emerald-500/70 focus:ring-emerald-500/25',
-  sky: 'focus:border-sky-500/70 focus:ring-sky-500/25',
-  amber: 'focus:border-amber-500/70 focus:ring-amber-500/25',
-  rose: 'focus:border-rose-500/70 focus:ring-rose-500/25',
-  indigo: 'focus:border-indigo-500/70 focus:ring-indigo-500/25',
-};
-
 const WEATHER_LABELS = {
   0: 'Clear',
   1: 'Mainly clear',
@@ -116,8 +107,6 @@ export default function TopUtilityBar({
   const [saveError, setSaveError] = useState('');
 
   const searchInputRef = useRef(null);
-  const accent = preferences?.theme_accent || 'zinc';
-  const ringClass = ACCENT_RING[accent] || ACCENT_RING.zinc;
   const uiScale = Number(preferences?.ui_scale) || 1;
   const glyphPx = Math.round(16 * uiScale);
   const [searchIconFailed, setSearchIconFailed] = useState(false);
@@ -428,8 +417,8 @@ export default function TopUtilityBar({
                 }
                 className={
                   preferences?.search_style === 'minimal'
-                    ? `w-full border-b border-zinc-800 bg-transparent pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none ${ringClass}`
-                    : `w-full rounded-xl border border-zinc-800 bg-zinc-900/90 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 ${ringClass}`
+                    ? 'lp-search-minimal w-full border-b border-zinc-800 bg-transparent pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none'
+                    : 'lp-search w-full rounded-xl border border-zinc-800 bg-zinc-900/90 pr-12 text-zinc-100 placeholder-zinc-500 focus:outline-none'
                 }
               />
               <span

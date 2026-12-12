@@ -357,7 +357,7 @@ export default function BookmarksView({
                             onDrop={() => {
                               if (reordering) handleDrop(bookmark.id);
                             }}
-                            className={`group relative overflow-hidden border transition ${wrapperRadius} ${
+                            className={`lp-card group relative overflow-hidden border transition ${wrapperRadius} ${
                               reordering
                                 ? 'cursor-grab border-dashed border-zinc-600 bg-zinc-900/75 hover:border-zinc-400'
                                 : `${wrapperSurface} hover:bg-zinc-900`
