@@ -229,10 +229,19 @@ export function UserAppearancePanel({
               t.swatches.accentSecondary &&
                 t.swatches.accentSecondary !== t.swatches.accent
             );
+            const swatchBgStyle = t.backgroundImage
+              ? {
+                  backgroundImage: `linear-gradient(180deg, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.56)), url("${t.backgroundImage}")`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }
+              : {
+                  backgroundColor: t.swatches.bg,
+                };
             const swatchBorderStyle =
               t.tier === 'integrated' && hasDualAccent
                 ? {
-                    backgroundColor: t.swatches.bg,
+                    ...swatchBgStyle,
                     borderTopColor: t.swatches.accent,
                     borderLeftColor: t.swatches.accent,
                     borderRightColor: t.swatches.accentSecondary,
@@ -240,7 +249,7 @@ export function UserAppearancePanel({
                     boxShadow: `inset 0 0 12px -6px ${t.swatches.accent}, inset 0 0 12px -6px ${t.swatches.accentSecondary}`,
                   }
                 : {
-                    backgroundColor: t.swatches.bg,
+                    ...swatchBgStyle,
                     borderColor: t.swatches.border,
                   };
             return (

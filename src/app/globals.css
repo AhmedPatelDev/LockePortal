@@ -490,11 +490,9 @@ html[data-theme="cyberpunk"] {
   --lp-particle-color: rgba(255, 42, 109, 0.85);
   --lp-particle-color-alt: rgba(5, 217, 232, 0.85);
   --lp-particle-link: rgba(5, 217, 232, 0.34);
-  --lp-backdrop:
-    linear-gradient(rgba(5, 217, 232, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 42, 109, 0.04) 1px, transparent 1px),
-    radial-gradient(ellipse at 12% 8%, rgba(255, 42, 109, 0.18), transparent 45%),
-    radial-gradient(ellipse at 88% 12%, rgba(5, 217, 232, 0.18), transparent 45%);
+  --lp-bg-image: url("/themes/backgrounds/cyberpunk.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(7, 6, 15, 0.56) 0%, rgba(7, 6, 15, 0.48) 50%, rgba(7, 6, 15, 0.72) 100%);
+  --lp-backdrop: none;
 }
 
 html[data-theme="cyber-glass"] {
@@ -518,9 +516,9 @@ html[data-theme="cyber-glass"] {
   --lp-particle-color: rgba(34, 211, 238, 0.85);
   --lp-particle-color-alt: rgba(129, 140, 248, 0.8);
   --lp-particle-link: rgba(99, 102, 241, 0.4);
-  --lp-backdrop:
-    radial-gradient(ellipse at 20% 0%, rgba(34, 211, 238, 0.15), transparent 50%),
-    radial-gradient(ellipse at 85% 15%, rgba(99, 102, 241, 0.16), transparent 55%);
+  --lp-bg-image: url("/themes/backgrounds/cyber-glass.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(4, 8, 18, 0.54) 0%, rgba(4, 8, 18, 0.46) 50%, rgba(4, 8, 18, 0.68) 100%);
+  --lp-backdrop: none;
 }
 
 html[data-theme="synthwave"] {
@@ -544,11 +542,9 @@ html[data-theme="synthwave"] {
   --lp-particle-color: rgba(255, 46, 151, 0.8);
   --lp-particle-color-alt: rgba(255, 184, 0, 0.8);
   --lp-particle-link: rgba(255, 46, 151, 0.35);
-  --lp-backdrop:
-    linear-gradient(rgba(255, 46, 151, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 184, 0, 0.03) 1px, transparent 1px),
-    radial-gradient(ellipse at 50% 0%, rgba(255, 46, 151, 0.18), transparent 55%),
-    radial-gradient(ellipse at 50% 100%, rgba(255, 184, 0, 0.14), transparent 50%);
+  --lp-bg-image: url("/themes/backgrounds/synthwave.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(17, 6, 34, 0.48) 0%, rgba(17, 6, 34, 0.45) 55%, rgba(17, 6, 34, 0.72) 100%);
+  --lp-backdrop: none;
 }
 
 html[data-theme="matrix"] {
@@ -571,7 +567,9 @@ html[data-theme="matrix"] {
   --lp-accent-ring-soft: rgba(0, 255, 102, 0.28);
   --lp-particle-color: rgba(0, 255, 102, 0.8);
   --lp-particle-link: rgba(0, 255, 102, 0.3);
-  --lp-backdrop: radial-gradient(ellipse at top, rgba(0, 255, 102, 0.09), transparent 60%);
+  --lp-bg-image: url("/themes/backgrounds/matrix.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(2, 8, 4, 0.56) 0%, rgba(2, 8, 4, 0.48) 50%, rgba(2, 8, 4, 0.68) 100%);
+  --lp-backdrop: none;
 }
 
 html[data-theme="aurora"] {
@@ -595,10 +593,9 @@ html[data-theme="aurora"] {
   --lp-particle-color: rgba(45, 212, 191, 0.82);
   --lp-particle-color-alt: rgba(168, 85, 247, 0.82);
   --lp-particle-link: rgba(56, 189, 248, 0.34);
-  --lp-backdrop:
-    radial-gradient(ellipse at 15% 5%, rgba(45, 212, 191, 0.16), transparent 50%),
-    radial-gradient(ellipse at 55% 0%, rgba(56, 189, 248, 0.12), transparent 50%),
-    radial-gradient(ellipse at 88% 10%, rgba(168, 85, 247, 0.16), transparent 50%);
+  --lp-bg-image: url("/themes/backgrounds/aurora.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(5, 11, 20, 0.52) 0%, rgba(5, 11, 20, 0.44) 52%, rgba(5, 11, 20, 0.68) 100%);
+  --lp-backdrop: none;
 }
 
 html[data-theme="blueprint"] {
@@ -621,11 +618,9 @@ html[data-theme="blueprint"] {
   --lp-accent-ring-soft: rgba(56, 189, 248, 0.3);
   --lp-particle-color: rgba(186, 230, 253, 0.72);
   --lp-particle-link: rgba(56, 189, 248, 0.35);
-  --lp-backdrop:
-    linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
-    linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+  --lp-bg-image: url("/themes/backgrounds/blueprint.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(7, 22, 46, 0.54) 0%, rgba(7, 22, 46, 0.48) 50%, rgba(7, 22, 46, 0.68) 100%);
+  --lp-backdrop: none;
 }
 
 html[data-theme="solar-flare"] {
@@ -649,9 +644,9 @@ html[data-theme="solar-flare"] {
   --lp-particle-color: rgba(255, 107, 0, 0.82);
   --lp-particle-color-alt: rgba(255, 23, 68, 0.82);
   --lp-particle-link: rgba(255, 107, 0, 0.34);
-  --lp-backdrop:
-    radial-gradient(ellipse at 20% 0%, rgba(255, 107, 0, 0.16), transparent 50%),
-    radial-gradient(ellipse at 85% 15%, rgba(255, 23, 68, 0.14), transparent 50%);
+  --lp-bg-image: url("/themes/backgrounds/solar-flare.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(12, 5, 3, 0.54) 0%, rgba(12, 5, 3, 0.45) 50%, rgba(12, 5, 3, 0.68) 100%);
+  --lp-backdrop: none;
 }
 
 html[data-theme="vaporwave"] {
@@ -675,9 +670,9 @@ html[data-theme="vaporwave"] {
   --lp-particle-color: rgba(255, 113, 206, 0.82);
   --lp-particle-color-alt: rgba(1, 205, 254, 0.82);
   --lp-particle-link: rgba(185, 103, 255, 0.35);
-  --lp-backdrop:
-    radial-gradient(ellipse at 18% 0%, rgba(255, 113, 206, 0.16), transparent 50%),
-    radial-gradient(ellipse at 82% 10%, rgba(1, 205, 254, 0.15), transparent 50%);
+  --lp-bg-image: url("/themes/backgrounds/vaporwave.jpg");
+  --lp-bg-scrim: linear-gradient(180deg, rgba(22, 11, 38, 0.5) 0%, rgba(22, 11, 38, 0.44) 52%, rgba(22, 11, 38, 0.68) 100%);
+  --lp-backdrop: none;
 }
 
 /* Map Tailwind v4 zinc utility tokens onto active theme variables */
@@ -703,14 +698,24 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Integrated theme background grid sizing */
-html[data-theme="cyberpunk"] body,
-html[data-theme="synthwave"] body {
-  background-size: 42px 42px, 42px 42px, auto, auto;
-}
-
-html[data-theme="blueprint"] body {
-  background-size: 80px 80px, 80px 80px, 20px 20px, 20px 20px;
+/* Full-viewport wallpaper layer for Integrated themes (painted above body bg and beneath particles/UI) */
+html[data-theme="cyberpunk"] body::before,
+html[data-theme="cyber-glass"] body::before,
+html[data-theme="synthwave"] body::before,
+html[data-theme="matrix"] body::before,
+html[data-theme="aurora"] body::before,
+html[data-theme="blueprint"] body::before,
+html[data-theme="solar-flare"] body::before,
+html[data-theme="vaporwave"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--lp-bg-scrim), var(--lp-bg-image);
+  background-size: cover, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
 }
 
 /* Integrated theme search focus styling */

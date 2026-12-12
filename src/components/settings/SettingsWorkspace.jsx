@@ -177,7 +177,7 @@ export default function SettingsWorkspace({
   return (
     <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1920px] flex-col lg:flex-row">
       {/* Fixed Left Navigation Sidebar */}
-      <aside className="w-full shrink-0 border-b border-zinc-800/90 bg-zinc-950/60 px-4 py-6 lg:w-64 lg:border-b-0 lg:border-r lg:px-5">
+      <aside className="w-full shrink-0 border-b border-zinc-800/90 bg-zinc-950/70 px-4 py-6 backdrop-blur-md lg:w-64 lg:border-b-0 lg:border-r lg:px-5">
         {!isBootstrap && (
           <div className="mb-6">
             <div className="px-2.5 font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500">

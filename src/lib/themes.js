@@ -266,9 +266,10 @@ export const THEMES = [
     id: 'cyberpunk',
     name: 'Cyberpunk',
     description:
-      'Multicolor crimson-red & electric cyan dual outlines, neon hover glow & cyber grid',
+      'Multicolor crimson-red & electric cyan dual outlines, neon hover glow & cyber backdrop',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/cyberpunk.jpg',
     swatches: {
       bg: '#07060f',
       surface: '#0f0d1e',
@@ -285,6 +286,7 @@ export const THEMES = [
       'Translucent frosted dark glass panels over luminous cyan & indigo highlights',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/cyber-glass.jpg',
     swatches: {
       bg: '#040812',
       surface: '#0e172a',
@@ -298,9 +300,10 @@ export const THEMES = [
     id: 'synthwave',
     name: 'Synthwave Outrun',
     description:
-      'Ultraviolet night grid with hot magenta & sunset gold dual neon edges',
+      'Ultraviolet night horizon with hot magenta & sunset gold dual neon edges',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/synthwave.jpg',
     swatches: {
       bg: '#110622',
       surface: '#1c0c36',
@@ -317,6 +320,7 @@ export const THEMES = [
       'Pitch-black CRT scanline overlay with sharp terminal frames & phosphor green glow',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/matrix.jpg',
     swatches: {
       bg: '#020804',
       surface: '#07130b',
@@ -333,6 +337,7 @@ export const THEMES = [
       'Northern lights frosted glass cards with iridescent teal-to-violet borders',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/aurora.jpg',
     swatches: {
       bg: '#050b14',
       surface: '#0c1726',
@@ -349,6 +354,7 @@ export const THEMES = [
       'Cobalt drafting grid backdrop with crisp architectural chalk-cyan hairlines',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/blueprint.jpg',
     swatches: {
       bg: '#07162e',
       surface: '#0c2142',
@@ -365,6 +371,7 @@ export const THEMES = [
       'Volcanic dark canvas with molten amber-orange & crimson dual-edge glow',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/solar-flare.jpg',
     swatches: {
       bg: '#0c0503',
       surface: '#190b07',
@@ -381,6 +388,7 @@ export const THEMES = [
       'Dreamy violet haze with pastel neon pink & electric aqua gradient borders',
     mode: 'dark',
     tier: 'integrated',
+    backgroundImage: '/themes/backgrounds/vaporwave.jpg',
     swatches: {
       bg: '#160b26',
       surface: '#22123a',

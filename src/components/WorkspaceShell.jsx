@@ -39,7 +39,7 @@ export default function WorkspaceShell({
   return (
     <div
       data-ui-scale={uiScale}
-      className="relative min-h-screen bg-zinc-950 text-zinc-100"
+      className="relative min-h-screen bg-transparent text-zinc-100"
     >
       <ParticleBackground
         enabled={preferences?.particles_enabled !== false}
