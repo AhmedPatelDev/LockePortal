@@ -51,6 +51,8 @@ export async function GET(request) {
     let landingPath = '/';
     if (prefs.landing_tab === 'bookmarks') {
       landingPath = '/bookmarks';
+    } else if (prefs.landing_tab === 'rss') {
+      landingPath = '/rss';
     } else if (prefs.landing_tab === 'dashboard' && user.isAdmin) {
       landingPath = '/dashboard';
     } else if (prefs.landing_tab === 'services' && user.isAdmin) {

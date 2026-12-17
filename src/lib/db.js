@@ -43,6 +43,7 @@ export const DEFAULT_USER_PREFERENCES = {
   search_engine: 'default',
   search_engine_url: '',
   search_engine_param: 'q',
+  rss_retention_days: 30,
 };
 
 export const DEFAULT_SYSTEM_SETTINGS = {
@@ -156,6 +157,70 @@ export function getDb() {
       updated_at TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_bookmarks_user_sub ON bookmarks(user_sub);
+
+    CREATE TABLE IF NOT EXISTS rss_categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_sub TEXT NOT NULL,
+      name TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT,
+      updated_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_rss_categories_user_sub ON rss_categories(user_sub);
+
+    CREATE TABLE IF NOT EXISTS rss_feeds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_sub TEXT NOT NULL,
+      category_id INTEGER,
+      url TEXT NOT NULL,
+      title TEXT NOT NULL,
+      site_url TEXT DEFAULT '',
+      favicon_url TEXT DEFAULT '',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_fetched_at TEXT,
+      last_error TEXT DEFAULT '',
+      created_at TEXT,
+      updated_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_rss_feeds_user_sub ON rss_feeds(user_sub);
+    CREATE INDEX IF NOT EXISTS idx_rss_feeds_category_id ON rss_feeds(category_id);
+
+    CREATE TABLE IF NOT EXISTS rss_articles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_sub TEXT NOT NULL,
+      feed_id INTEGER NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      guid TEXT DEFAULT '',
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      summary TEXT DEFAULT '',
+      image_url TEXT DEFAULT '',
+      source_name TEXT DEFAULT '',
+      source_favicon TEXT DEFAULT '',
+      published_at TEXT NOT NULL,
+      fetched_at TEXT NOT NULL,
+      UNIQUE(user_sub, feed_id, dedupe_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_rss_articles_user_pub ON rss_articles(user_sub, published_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_rss_articles_feed ON rss_articles(feed_id);
+
+    CREATE TABLE IF NOT EXISTS rss_saved_articles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_sub TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
+      article_id INTEGER,
+      feed_id INTEGER,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      summary TEXT DEFAULT '',
+      image_url TEXT DEFAULT '',
+      source_name TEXT DEFAULT '',
+      source_favicon TEXT DEFAULT '',
+      published_at TEXT,
+      saved_at TEXT NOT NULL,
+      UNIQUE(user_sub, dedupe_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_rss_saved_user_at ON rss_saved_articles(user_sub, saved_at DESC);
   `);
 
   // Idempotent migration for Stage 1 databases missing users.preferences_json
@@ -559,7 +624,7 @@ export function upsertUser({ sub, username, email, groups, isAdmin }) {
   ).run(sub, username, email || null, groupsJson, isAdmin ? 1 : 0, now);
 }
 
-const VALID_LANDING = new Set(['bookmarks', 'portal', 'services', 'dashboard']);
+const VALID_LANDING = new Set(['bookmarks', 'portal', 'rss', 'services', 'dashboard']);
 const VALID_DENSITY = new Set(['compact', 'comfortable']);
 const VALID_CLOCK_FORMAT = new Set(['24h', '12h']);
 const VALID_WEATHER_UNIT = new Set(['C', 'F']);
@@ -722,6 +787,13 @@ export function normalizeUserPreferences(raw = {}) {
       typeof src.search_engine_param === 'string' && src.search_engine_param.trim()
         ? src.search_engine_param.trim().slice(0, 40)
         : DEFAULT_USER_PREFERENCES.search_engine_param,
+    rss_retention_days: clampNumber(
+      src.rss_retention_days,
+      1,
+      365,
+      DEFAULT_USER_PREFERENCES.rss_retention_days,
+      true
+    ),
   };
 }
 
@@ -1478,4 +1550,570 @@ export function renameBookmarkCategory(userSub, oldCategory, newCategory) {
     'UPDATE bookmarks SET category = ?, updated_at = ? WHERE user_sub = ? AND category = ?'
   ).run(to, new Date().toISOString(), userSub, from);
   return listBookmarksByUser(userSub);
+}
+
+// ---------------------------------------------------------------------------
+// Per-User RSS Categories, Feeds, Cached Articles & Saved Articles
+// ---------------------------------------------------------------------------
+
+function formatRssCategoryRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    user_sub: row.user_sub,
+    name: row.name,
+    sort_order: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
+    created_at: row.created_at || null,
+    updated_at: row.updated_at || null,
+  };
+}
+
+function formatRssFeedRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    user_sub: row.user_sub,
+    category_id:
+      row.category_id !== null && row.category_id !== undefined
+        ? Number(row.category_id)
+        : null,
+    url: row.url,
+    title: row.title,
+    site_url: row.site_url || '',
+    favicon_url: row.favicon_url || '',
+    enabled: row.enabled === undefined || row.enabled === null ? true : row.enabled === 1 || row.enabled === true,
+    last_fetched_at: row.last_fetched_at || null,
+    last_error: row.last_error || '',
+    created_at: row.created_at || null,
+    updated_at: row.updated_at || null,
+  };
+}
+
+function formatRssArticleRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    user_sub: row.user_sub,
+    feed_id: Number(row.feed_id),
+    category_id:
+      row.category_id !== null && row.category_id !== undefined
+        ? Number(row.category_id)
+        : null,
+    feed_title: row.feed_title || row.source_name || '',
+    dedupe_key: row.dedupe_key,
+    guid: row.guid || '',
+    title: row.title,
+    url: row.url,
+    summary: row.summary || '',
+    image_url: row.image_url || '',
+    source_name: row.source_name || row.feed_title || '',
+    source_favicon: row.source_favicon || '',
+    published_at: row.published_at,
+    fetched_at: row.fetched_at,
+  };
+}
+
+function formatRssSavedRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    user_sub: row.user_sub,
+    dedupe_key: row.dedupe_key,
+    article_id:
+      row.article_id !== null && row.article_id !== undefined
+        ? Number(row.article_id)
+        : null,
+    feed_id:
+      row.feed_id !== null && row.feed_id !== undefined
+        ? Number(row.feed_id)
+        : null,
+    title: row.title,
+    url: row.url,
+    summary: row.summary || '',
+    image_url: row.image_url || '',
+    source_name: row.source_name || '',
+    source_favicon: row.source_favicon || '',
+    published_at: row.published_at || row.saved_at,
+    saved_at: row.saved_at,
+  };
+}
+
+export function listRssCategoriesByUser(userSub) {
+  if (!userSub) return [];
+  const db = getDb();
+  return db
+    .prepare(
+      'SELECT * FROM rss_categories WHERE user_sub = ? ORDER BY sort_order ASC, id ASC'
+    )
+    .all(userSub)
+    .map(formatRssCategoryRow);
+}
+
+export function getRssCategoryById(id, userSub) {
+  if (!userSub) return null;
+  const db = getDb();
+  const row = db
+    .prepare('SELECT * FROM rss_categories WHERE id = ? AND user_sub = ?')
+    .get(Number(id), userSub);
+  return formatRssCategoryRow(row);
+}
+
+export function createRssCategory(userSub, { name } = {}) {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const maxRow = db
+    .prepare(
+      'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM rss_categories WHERE user_sub = ?'
+    )
+    .get(userSub);
+  const sortOrder = (maxRow?.max_order ?? -1) + 1;
+  const info = db
+    .prepare(
+      `INSERT INTO rss_categories (user_sub, name, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+    .run(userSub, String(name || '').trim().slice(0, 40), sortOrder, now, now);
+  return getRssCategoryById(info.lastInsertRowid, userSub);
+}
+
+export function updateRssCategory(id, userSub, { name } = {}) {
+  const existing = getRssCategoryById(id, userSub);
+  if (!existing) return null;
+  const db = getDb();
+  const nextName =
+    name !== undefined ? String(name).trim().slice(0, 40) : existing.name;
+  db.prepare(
+    'UPDATE rss_categories SET name = ?, updated_at = ? WHERE id = ? AND user_sub = ?'
+  ).run(nextName, new Date().toISOString(), existing.id, userSub);
+  return getRssCategoryById(existing.id, userSub);
+}
+
+export function deleteRssCategory(id, userSub) {
+  const existing = getRssCategoryById(id, userSub);
+  if (!existing) return null;
+  const db = getDb();
+  const tx = db.transaction(() => {
+    db.prepare(
+      'UPDATE rss_feeds SET category_id = NULL, updated_at = ? WHERE category_id = ? AND user_sub = ?'
+    ).run(new Date().toISOString(), existing.id, userSub);
+    db.prepare(
+      'DELETE FROM rss_categories WHERE id = ? AND user_sub = ?'
+    ).run(existing.id, userSub);
+  });
+  tx();
+  return existing;
+}
+
+export function reorderRssCategories(userSub, orderedIds = []) {
+  if (!userSub || !Array.isArray(orderedIds)) {
+    return listRssCategoriesByUser(userSub);
+  }
+  const db = getDb();
+  const stmt = db.prepare(
+    'UPDATE rss_categories SET sort_order = ? WHERE id = ? AND user_sub = ?'
+  );
+  const tx = db.transaction(() => {
+    orderedIds.forEach((id, index) => {
+      const numericId = Number(id);
+      if (Number.isInteger(numericId) && numericId > 0) {
+        stmt.run(index, numericId, userSub);
+      }
+    });
+  });
+  tx();
+  return listRssCategoriesByUser(userSub);
+}
+
+export function listRssFeedsByUser(userSub) {
+  if (!userSub) return [];
+  const db = getDb();
+  return db
+    .prepare('SELECT * FROM rss_feeds WHERE user_sub = ? ORDER BY id ASC')
+    .all(userSub)
+    .map(formatRssFeedRow);
+}
+
+export function listAllEnabledRssFeeds() {
+  const db = getDb();
+  return db
+    .prepare('SELECT * FROM rss_feeds WHERE enabled = 1 ORDER BY id ASC')
+    .all()
+    .map(formatRssFeedRow);
+}
+
+export function getRssFeedById(id, userSub) {
+  if (!userSub) return null;
+  const db = getDb();
+  const row = db
+    .prepare('SELECT * FROM rss_feeds WHERE id = ? AND user_sub = ?')
+    .get(Number(id), userSub);
+  return formatRssFeedRow(row);
+}
+
+export function createRssFeed(
+  userSub,
+  {
+    category_id = null,
+    url,
+    title,
+    site_url = '',
+    favicon_url = '',
+    enabled = true,
+  } = {}
+) {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const catId =
+    category_id !== null && category_id !== undefined && Number(category_id) > 0
+      ? Number(category_id)
+      : null;
+
+  const info = db
+    .prepare(
+      `INSERT INTO rss_feeds (
+        user_sub, category_id, url, title, site_url, favicon_url, enabled,
+        last_fetched_at, last_error, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      userSub,
+      catId,
+      String(url || '').trim(),
+      String(title || '').trim(),
+      String(site_url || '').trim(),
+      String(favicon_url || '').trim(),
+      enabled === false || enabled === 0 ? 0 : 1,
+      null,
+      '',
+      now,
+      now
+    );
+  return getRssFeedById(info.lastInsertRowid, userSub);
+}
+
+export function updateRssFeed(id, userSub, patch = {}) {
+  const existing = getRssFeedById(id, userSub);
+  if (!existing) return null;
+
+  let nextCategoryId = existing.category_id;
+  if (patch.category_id !== undefined) {
+    nextCategoryId =
+      patch.category_id !== null &&
+      patch.category_id !== '' &&
+      Number(patch.category_id) > 0
+        ? Number(patch.category_id)
+        : null;
+  }
+
+  const next = {
+    category_id: nextCategoryId,
+    url: patch.url !== undefined ? String(patch.url).trim() : existing.url,
+    title: patch.title !== undefined ? String(patch.title).trim() : existing.title,
+    site_url:
+      patch.site_url !== undefined
+        ? String(patch.site_url).trim()
+        : existing.site_url,
+    favicon_url:
+      patch.favicon_url !== undefined
+        ? String(patch.favicon_url).trim()
+        : existing.favicon_url,
+    enabled:
+      patch.enabled !== undefined ? Boolean(patch.enabled) : existing.enabled,
+  };
+
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(
+    `UPDATE rss_feeds SET
+      category_id = ?, url = ?, title = ?, site_url = ?, favicon_url = ?,
+      enabled = ?, updated_at = ?
+     WHERE id = ? AND user_sub = ?`
+  ).run(
+    next.category_id,
+    next.url,
+    next.title,
+    next.site_url,
+    next.favicon_url,
+    next.enabled ? 1 : 0,
+    now,
+    existing.id,
+    userSub
+  );
+
+  return getRssFeedById(existing.id, userSub);
+}
+
+export function updateRssFeedFetchStatus(
+  feedId,
+  {
+    last_fetched_at,
+    last_error = '',
+    title = undefined,
+    site_url = undefined,
+    favicon_url = undefined,
+  } = {}
+) {
+  const db = getDb();
+  const row = db
+    .prepare('SELECT * FROM rss_feeds WHERE id = ?')
+    .get(Number(feedId));
+  if (!row) return null;
+
+  const now = new Date().toISOString();
+  const nextTitle =
+    typeof title === 'string' && title.trim() && !row.title?.trim()
+      ? title.trim()
+      : row.title;
+  const nextSiteUrl =
+    typeof site_url === 'string' && site_url.trim()
+      ? site_url.trim()
+      : row.site_url || '';
+  const nextFaviconUrl =
+    typeof favicon_url === 'string' && favicon_url.trim()
+      ? favicon_url.trim()
+      : row.favicon_url || '';
+
+  db.prepare(
+    `UPDATE rss_feeds SET
+      title = ?, site_url = ?, favicon_url = ?, last_fetched_at = ?, last_error = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(
+    nextTitle,
+    nextSiteUrl,
+    nextFaviconUrl,
+    last_fetched_at || now,
+    String(last_error || '').slice(0, 500),
+    now,
+    Number(feedId)
+  );
+  return formatRssFeedRow(
+    db.prepare('SELECT * FROM rss_feeds WHERE id = ?').get(Number(feedId))
+  );
+}
+
+export function deleteRssFeed(id, userSub) {
+  const existing = getRssFeedById(id, userSub);
+  if (!existing) return null;
+  const db = getDb();
+  const tx = db.transaction(() => {
+    db.prepare(
+      'DELETE FROM rss_articles WHERE feed_id = ? AND user_sub = ?'
+    ).run(existing.id, userSub);
+    db.prepare('DELETE FROM rss_feeds WHERE id = ? AND user_sub = ?').run(
+      existing.id,
+      userSub
+    );
+  });
+  tx();
+  return existing;
+}
+
+export function upsertRssArticles(userSub, feedId, articles = []) {
+  if (!userSub || !feedId || !Array.isArray(articles) || articles.length === 0) {
+    return 0;
+  }
+  const db = getDb();
+  const feed = getRssFeedById(feedId, userSub);
+  if (!feed) return 0;
+
+  const now = new Date().toISOString();
+  const stmt = db.prepare(
+    `INSERT INTO rss_articles (
+      user_sub, feed_id, dedupe_key, guid, title, url, summary, image_url,
+      source_name, source_favicon, published_at, fetched_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_sub, feed_id, dedupe_key) DO UPDATE SET
+      guid = excluded.guid,
+      title = excluded.title,
+      url = excluded.url,
+      summary = excluded.summary,
+      image_url = CASE
+        WHEN excluded.image_url != '' THEN excluded.image_url
+        ELSE rss_articles.image_url
+      END,
+      source_name = excluded.source_name,
+      source_favicon = excluded.source_favicon,
+      published_at = excluded.published_at,
+      fetched_at = excluded.fetched_at`
+  );
+
+  let count = 0;
+  const tx = db.transaction(() => {
+    for (const item of articles) {
+      if (!item || !item.dedupeKey || !item.url || !item.title) continue;
+      stmt.run(
+        userSub,
+        feed.id,
+        String(item.dedupeKey),
+        String(item.guid || ''),
+        String(item.title),
+        String(item.url),
+        String(item.summary || ''),
+        String(item.imageUrl || ''),
+        String(item.sourceName || feed.title || ''),
+        String(item.sourceFavicon || feed.favicon_url || ''),
+        String(item.publishedAt || now),
+        now
+      );
+      count += 1;
+    }
+  });
+  tx();
+  return count;
+}
+
+export function listRssArticlesByUser(
+  userSub,
+  { categoryId = null, limit = 200 } = {}
+) {
+  if (!userSub) return [];
+  const db = getDb();
+  const parsedCat =
+    categoryId !== null && categoryId !== undefined && categoryId !== ''
+      ? Number(categoryId)
+      : null;
+  const hasCategory = Number.isInteger(parsedCat) && parsedCat > 0;
+  const numericLimit = Math.max(1, Math.min(500, Number(limit) || 200));
+
+  const sql = hasCategory
+    ? `SELECT a.*, f.category_id AS category_id, f.title AS feed_title
+       FROM rss_articles a
+       INNER JOIN rss_feeds f ON f.id = a.feed_id
+       WHERE a.user_sub = ? AND f.user_sub = ? AND f.enabled = 1 AND f.category_id = ?
+       ORDER BY a.published_at DESC, a.id DESC
+       LIMIT ?`
+    : `SELECT a.*, f.category_id AS category_id, f.title AS feed_title
+       FROM rss_articles a
+       INNER JOIN rss_feeds f ON f.id = a.feed_id
+       WHERE a.user_sub = ? AND f.user_sub = ? AND f.enabled = 1
+       ORDER BY a.published_at DESC, a.id DESC
+       LIMIT ?`;
+
+  const rows = hasCategory
+    ? db.prepare(sql).all(userSub, userSub, parsedCat, numericLimit * 2)
+    : db.prepare(sql).all(userSub, userSub, numericLimit * 2);
+
+  // Deduplicate across multiple feeds using dedupe_key while preserving newest-first order
+  const seen = new Set();
+  const deduped = [];
+  for (const row of rows) {
+    if (seen.has(row.dedupe_key)) continue;
+    seen.add(row.dedupe_key);
+    deduped.push(formatRssArticleRow(row));
+    if (deduped.length >= numericLimit) break;
+  }
+  return deduped;
+}
+
+export function pruneExpiredRssArticles(userSub, retentionDays = 30) {
+  if (!userSub) return 0;
+  const days = clampNumber(
+    retentionDays,
+    1,
+    365,
+    DEFAULT_USER_PREFERENCES.rss_retention_days,
+    true
+  );
+  const cutoffIso = new Date(Date.now() - days * 86_400_000).toISOString();
+  const db = getDb();
+  const info = db
+    .prepare(
+      'DELETE FROM rss_articles WHERE user_sub = ? AND published_at < ? AND fetched_at < ?'
+    )
+    .run(userSub, cutoffIso, cutoffIso);
+  return info.changes || 0;
+}
+
+export function getRssLastUpdatedByUser(userSub) {
+  if (!userSub) return null;
+  const db = getDb();
+  const row = db
+    .prepare(
+      'SELECT MAX(last_fetched_at) AS latest FROM rss_feeds WHERE user_sub = ?'
+    )
+    .get(userSub);
+  return row?.latest || null;
+}
+
+export function listSavedRssArticlesByUser(userSub) {
+  if (!userSub) return [];
+  const db = getDb();
+  return db
+    .prepare(
+      'SELECT * FROM rss_saved_articles WHERE user_sub = ? ORDER BY saved_at DESC, id DESC'
+    )
+    .all(userSub)
+    .map(formatRssSavedRow);
+}
+
+export function toggleSavedRssArticle(userSub, articlePayload = {}) {
+  if (!userSub) return { saved: false, article: null };
+  const dedupeKey = String(articlePayload.dedupeKey || articlePayload.dedupe_key || '').trim();
+  const url = String(articlePayload.url || '').trim();
+  const key = dedupeKey || url;
+  if (!key) {
+    throw new Error('Article key or URL is required.');
+  }
+
+  const db = getDb();
+  const existing = db
+    .prepare(
+      'SELECT * FROM rss_saved_articles WHERE user_sub = ? AND dedupe_key = ?'
+    )
+    .get(userSub, key);
+
+  if (existing) {
+    db.prepare(
+      'DELETE FROM rss_saved_articles WHERE id = ? AND user_sub = ?'
+    ).run(existing.id, userSub);
+    return { saved: false, article: null };
+  }
+
+  const now = new Date().toISOString();
+  const articleId = Number.isInteger(Number(articlePayload.articleId ?? articlePayload.article_id))
+    ? Number(articlePayload.articleId ?? articlePayload.article_id)
+    : null;
+  const feedId = Number.isInteger(Number(articlePayload.feedId ?? articlePayload.feed_id))
+    ? Number(articlePayload.feedId ?? articlePayload.feed_id)
+    : null;
+
+  const info = db
+    .prepare(
+      `INSERT INTO rss_saved_articles (
+        user_sub, dedupe_key, article_id, feed_id, title, url, summary,
+        image_url, source_name, source_favicon, published_at, saved_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      userSub,
+      key,
+      articleId,
+      feedId,
+      String(articlePayload.title || url).trim(),
+      url,
+      String(articlePayload.summary || '').trim(),
+      String(articlePayload.imageUrl ?? articlePayload.image_url ?? '').trim(),
+      String(articlePayload.sourceName ?? articlePayload.source_name ?? '').trim(),
+      String(articlePayload.sourceFavicon ?? articlePayload.source_favicon ?? '').trim(),
+      String(articlePayload.publishedAt ?? articlePayload.published_at ?? now),
+      now
+    );
+
+  const inserted = db
+    .prepare('SELECT * FROM rss_saved_articles WHERE id = ? AND user_sub = ?')
+    .get(info.lastInsertRowid, userSub);
+  return { saved: true, article: formatRssSavedRow(inserted) };
+}
+
+export function deleteSavedRssArticle(id, userSub) {
+  if (!userSub) return null;
+  const db = getDb();
+  const existing = db
+    .prepare('SELECT * FROM rss_saved_articles WHERE id = ? AND user_sub = ?')
+    .get(Number(id), userSub);
+  if (!existing) return null;
+  db.prepare(
+    'DELETE FROM rss_saved_articles WHERE id = ? AND user_sub = ?'
+  ).run(existing.id, userSub);
+  return formatRssSavedRow(existing);
 }

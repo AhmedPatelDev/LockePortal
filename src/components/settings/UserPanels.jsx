@@ -21,7 +21,7 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
           Choose which tab opens immediately after Single Sign-On sign-in.
         </p>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               id: 'bookmarks',
@@ -29,6 +29,11 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
               desc: 'Personal external links',
             },
             { id: 'portal', label: 'Portal', desc: 'Self-hosted apps' },
+            {
+              id: 'rss',
+              label: 'RSS Feed',
+              desc: 'Categorized news & feeds',
+            },
             ...(isAdmin
               ? [
                   {

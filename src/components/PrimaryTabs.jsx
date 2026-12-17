@@ -12,6 +12,7 @@ export default function PrimaryTabs({
   const tabs = [
     { id: 'bookmarks', label: 'Bookmarks', href: '/bookmarks' },
     { id: 'portal', label: 'Portal', href: '/' },
+    { id: 'rss', label: 'RSS Feed', href: '/rss' },
     ...(isAdmin
       ? [{ id: 'dashboard', label: 'Dashboard', href: '/dashboard' }]
       : []),
