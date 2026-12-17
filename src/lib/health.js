@@ -232,22 +232,13 @@ export function getAppHealthMap(apps) {
   return out;
 }
 
-/**
- * Aggregate online/offline counts and offline app list for the Dashboard widget.
- */
-export async function getHealthSummary(apps) {
+function summarizeHealthState(apps) {
   const list = Array.isArray(apps) ? apps : listApps();
   const enabledApps = list.filter((app) => app.enabled !== false);
   const monitored = enabledApps.filter(isHealthCheckActive);
-
-  // Ensure initial poll completes if any monitored app has never been checked yet
   const store = getStore();
-  const anyUnchecked = monitored.some((app) => !store.cache.get(app.id)?.checkedAt);
-  if (anyUnchecked) {
-    await triggerHealthPoll();
-  }
-
   const map = getAppHealthMap(monitored);
+
   let online = 0;
   let offline = 0;
   let unknown = 0;
@@ -280,4 +271,32 @@ export async function getHealthSummary(apps) {
     offlineApps,
     lastUpdated: store.lastUpdated,
   };
+}
+
+/**
+ * Synchronously return the current aggregated health summary without waiting on network polls.
+ */
+export function getCachedHealthSummary(apps) {
+  return summarizeHealthState(apps);
+}
+
+/**
+ * Aggregate online/offline counts and offline app list for the Dashboard widget.
+ */
+export async function getHealthSummary(apps) {
+  const list = Array.isArray(apps) ? apps : listApps();
+  const enabledApps = list.filter((app) => app.enabled !== false);
+  const monitored = enabledApps.filter(isHealthCheckActive);
+
+  // Trigger poll if any monitored app has never been checked yet, but bound wait cleanly
+  const store = getStore();
+  const anyUnchecked = monitored.some((app) => !store.cache.get(app.id)?.checkedAt);
+  if (anyUnchecked) {
+    await Promise.race([
+      triggerHealthPoll(),
+      new Promise((resolve) => setTimeout(resolve, 1_500)),
+    ]);
+  }
+
+  return summarizeHealthState(enabledApps);
 }

@@ -167,19 +167,40 @@ function getTileScaleKey(w, effectiveH, itemCount, isTightRow) {
   return 'normal';
 }
 
-export function TelemetryCardBody({ card, telemetry }) {
+export function TelemetryCardBody({
+  card,
+  telemetry,
+  isHydrating = false,
+  onRetry,
+}) {
   if (!telemetry) {
+    if (isHydrating) {
+      return (
+        <div className="grid h-full grid-cols-2 gap-1.5">
+          {[0, 1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+            >
+              <div className="h-2.5 w-10 rounded bg-zinc-800/80" />
+              <div className="mt-2 h-3.5 w-14 rounded bg-zinc-800/90" />
+            </div>
+          ))}
+        </div>
+      );
+    }
     return (
-      <div className="grid h-full grid-cols-2 gap-1.5">
-        {[0, 1, 2, 3].map((idx) => (
-          <div
-            key={idx}
-            className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+      <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-center text-xs text-zinc-400">
+        <span>System telemetry unavailable.</span>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={() => onRetry()}
+            className="cursor-pointer rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800"
           >
-            <div className="h-2.5 w-10 rounded bg-zinc-800/80" />
-            <div className="mt-2 h-3.5 w-14 rounded bg-zinc-800/90" />
-          </div>
-        ))}
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -316,19 +337,40 @@ export function TelemetryCardBody({ card, telemetry }) {
   );
 }
 
-export function ServiceHealthCardBody({ card, serviceHealth }) {
+export function ServiceHealthCardBody({
+  card,
+  serviceHealth,
+  isHydrating = false,
+  onRetry,
+}) {
   if (!serviceHealth) {
+    if (isHydrating) {
+      return (
+        <div className="grid h-full grid-cols-3 gap-1.5">
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+            >
+              <div className="h-2.5 w-12 rounded bg-zinc-800/80" />
+              <div className="mt-2 h-4 w-8 rounded bg-zinc-800/90" />
+            </div>
+          ))}
+        </div>
+      );
+    }
     return (
-      <div className="grid h-full grid-cols-3 gap-1.5">
-        {[0, 1, 2].map((idx) => (
-          <div
-            key={idx}
-            className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+      <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-center text-xs text-zinc-400">
+        <span>Service health unavailable.</span>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={() => onRetry()}
+            className="cursor-pointer rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800"
           >
-            <div className="h-2.5 w-12 rounded bg-zinc-800/80" />
-            <div className="mt-2 h-4 w-8 rounded bg-zinc-800/90" />
-          </div>
-        ))}
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -436,6 +478,8 @@ export function IntegrationCardBody({
   integrations = {},
   availableIntegrations = [],
   openInNewTab = true,
+  isHydrating = false,
+  onRetry,
 }) {
   const { w, effectiveH, isTightRow, frameless, transparentBg } = getCardDensity(card);
   const intId = Number(card.config?.integrationId);
@@ -522,17 +566,32 @@ export function IntegrationCardBody({
           {result.error || 'Failed to fetch metrics.'}
         </div>
       ) : !result ? (
-        <div className="grid flex-1 grid-cols-2 gap-1.5">
-          {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={idx}
-              className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
-            >
-              <div className="h-2 w-12 rounded bg-zinc-800/80" />
-              <div className="mt-1.5 h-3.5 w-10 rounded bg-zinc-800/90" />
-            </div>
-          ))}
-        </div>
+        isHydrating ? (
+          <div className="grid flex-1 grid-cols-2 gap-1.5">
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+              >
+                <div className="h-2 w-12 rounded bg-zinc-800/80" />
+                <div className="mt-1.5 h-3.5 w-10 rounded bg-zinc-800/90" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-2 text-center text-[11px] text-zinc-400">
+            <span>Unable to load metrics.</span>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={() => onRetry()}
+                className="cursor-pointer rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-200 hover:bg-zinc-800"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )
       ) : metrics.length === 0 ? (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">
           No visible metrics selected.
@@ -1275,6 +1334,8 @@ export function RssCardBody({
 export function DashboardCardBody({
   card,
   data,
+  isHydrating = false,
+  onRetry,
   openInNewTab = true,
   onToggleRssSave,
   onRefreshRss,
@@ -1282,10 +1343,22 @@ export function DashboardCardBody({
 }) {
   switch (card.card_type) {
     case 'telemetry':
-      return <TelemetryCardBody card={card} telemetry={data?.telemetry} />;
+      return (
+        <TelemetryCardBody
+          card={card}
+          telemetry={data?.telemetry}
+          isHydrating={isHydrating}
+          onRetry={onRetry}
+        />
+      );
     case 'service_health':
       return (
-        <ServiceHealthCardBody card={card} serviceHealth={data?.serviceHealth} />
+        <ServiceHealthCardBody
+          card={card}
+          serviceHealth={data?.serviceHealth}
+          isHydrating={isHydrating}
+          onRetry={onRetry}
+        />
       );
     case 'integration':
       return (
@@ -1294,6 +1367,8 @@ export function DashboardCardBody({
           integrations={data?.integrations}
           availableIntegrations={data?.availableIntegrations}
           openInNewTab={openInNewTab}
+          isHydrating={isHydrating}
+          onRetry={onRetry}
         />
       );
     case 'custom_metrics':

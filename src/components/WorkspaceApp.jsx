@@ -76,6 +76,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
 
   const searchSubmitHandlersRef = useRef(new Map());
   const prevTabRef = useRef(initialRoute.tab);
+  const dashboardPrewarmStartedRef = useRef(false);
 
   const applyRouteChange = useCallback(
     (nextTab, nextPortalSub = null) => {
@@ -122,6 +123,65 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [isAdmin, applyRouteChange]);
+
+  // Background-hydrate live Dashboard telemetry/integrations at workspace level so switching tabs never drops in-flight loads
+  useEffect(() => {
+    if (!isAdmin || dashboardPrewarmStartedRef.current) return;
+    if (!bootstrap?.initialDashboard?.isHydratingLive) return;
+    dashboardPrewarmStartedRef.current = true;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12_000);
+    let active = true;
+    let completed = false;
+
+    fetch('/api/dashboard/data', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!active) return;
+        completed = true;
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setDashboardData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  isHydratingLive: false,
+                  loadError:
+                    json?.error || `Dashboard refresh failed (HTTP ${res.status}).`,
+                }
+              : prev
+          );
+          return;
+        }
+        setDashboardData(json);
+      })
+      .catch((err) => {
+        if (!active) return;
+        completed = true;
+        const msg =
+          err?.name === 'AbortError'
+            ? 'Live metrics request timed out.'
+            : 'Unable to reach dashboard data endpoint.';
+        setDashboardData((prev) =>
+          prev ? { ...prev, isHydratingLive: false, loadError: msg } : prev
+        );
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(timeoutId);
+      if (!completed) {
+        dashboardPrewarmStartedRef.current = false;
+      }
+      controller.abort();
+    };
+  }, [isAdmin, bootstrap?.initialDashboard?.isHydratingLive]);
 
   useEffect(() => {
     const customTitle = (preferences?.page_title || '').trim();
@@ -306,6 +366,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
                     session={session}
                     initialData={dashboardData}
                     onDataChange={setDashboardData}
+                    managedHydration
                     initialPreferences={preferences}
                     systemSettings={systemSettings}
                   />

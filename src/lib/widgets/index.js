@@ -197,15 +197,31 @@ function extractAllMetrics(provider, result) {
   return map;
 }
 
+function getWidgetCache() {
+  if (!globalThis.__lockeportalWidgetCache) {
+    globalThis.__lockeportalWidgetCache = new Map();
+  }
+  return globalThis.__lockeportalWidgetCache;
+}
+
+export function getCachedIntegrationWidgetData(widgetId) {
+  if (widgetId === undefined || widgetId === null) return null;
+  return getWidgetCache().get(String(widgetId)) || null;
+}
+
 export async function fetchIntegrationWidgetData(widgetRow) {
-  const provider = getWidgetProvider(widgetRow.provider);
+  const provider = getWidgetProvider(widgetRow?.provider);
+  const cache = getWidgetCache();
   if (!provider) {
-    return {
+    const unknownResult = {
       ok: false,
-      error: `Unknown provider "${widgetRow.provider}"`,
+      error: `Unknown provider "${widgetRow?.provider || ''}"`,
       metrics: [],
       allMetrics: {},
+      fetchedAt: Date.now(),
     };
+    if (widgetRow?.id != null) cache.set(String(widgetRow.id), unknownResult);
+    return unknownResult;
   }
 
   try {
@@ -220,7 +236,7 @@ export async function fetchIntegrationWidgetData(widgetRow) {
       result
     );
     const allMetrics = extractAllMetrics(provider, result);
-    return {
+    const payload = {
       ok: true,
       icon: provider.icon || `di:${provider.id}`,
       providerName: provider.name,
@@ -228,8 +244,10 @@ export async function fetchIntegrationWidgetData(widgetRow) {
       allMetrics,
       fetchedAt: Date.now(),
     };
+    if (widgetRow?.id != null) cache.set(String(widgetRow.id), payload);
+    return payload;
   } catch (err) {
-    return {
+    const errPayload = {
       ok: false,
       icon: provider.icon || `di:${provider.id}`,
       providerName: provider.name,
@@ -238,6 +256,8 @@ export async function fetchIntegrationWidgetData(widgetRow) {
       allMetrics: {},
       fetchedAt: Date.now(),
     };
+    if (widgetRow?.id != null) cache.set(String(widgetRow.id), errPayload);
+    return errPayload;
   }
 }
 

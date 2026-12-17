@@ -4,10 +4,35 @@ import {
   listBookmarksByUser,
   listDashboardWidgets,
 } from '@/lib/db';
-import { getAppHealthMap, getHealthSummary } from '@/lib/health';
+import {
+  getAppHealthMap,
+  getCachedHealthSummary,
+  getHealthSummary,
+} from '@/lib/health';
 import { getRssSnapshotForUser, startRssPoller } from '@/lib/rss';
-import { getSystemTelemetry } from '@/lib/telemetry';
-import { fetchIntegrationWidgetData, getWidgetProvider } from '@/lib/widgets';
+import {
+  getCachedSystemTelemetry,
+  getSystemTelemetry,
+} from '@/lib/telemetry';
+import {
+  fetchIntegrationWidgetData,
+  getCachedIntegrationWidgetData,
+  getWidgetProvider,
+} from '@/lib/widgets';
+
+async function withTimeout(promise, ms, fallbackFactory) {
+  let timerId = null;
+  try {
+    return await Promise.race([
+      Promise.resolve(promise).catch(() => fallbackFactory()),
+      new Promise((resolve) => {
+        timerId = setTimeout(() => resolve(fallbackFactory()), ms);
+      }),
+    ]);
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
+  }
+}
 
 function buildDashboardStaticContext(session) {
   const userSub = session?.sub;
@@ -142,12 +167,22 @@ export function loadAdminDashboardFastPayload(session) {
     ctx.needsHealthSummary ||
     ctx.integrationRowsToFetch.length > 0;
 
+  const cachedIntegrations = {};
+  for (const row of ctx.integrationRowsToFetch) {
+    const cached = getCachedIntegrationWidgetData(row.id);
+    if (cached) {
+      cachedIntegrations[String(row.id)] = cached;
+    }
+  }
+
   return {
     cards: ctx.cards,
-    telemetry: null,
-    serviceHealth: null,
+    telemetry: ctx.needsTelemetry ? getCachedSystemTelemetry() : null,
+    serviceHealth: ctx.needsHealthSummary
+      ? getCachedHealthSummary(ctx.allApps)
+      : null,
     healthMap: ctx.healthMap,
-    integrations: {},
+    integrations: cachedIntegrations,
     availableIntegrations: ctx.availableIntegrations,
     apps: ctx.apps,
     bookmarks: ctx.bookmarks,
@@ -160,18 +195,45 @@ export function loadAdminDashboardFastPayload(session) {
 /**
  * Load the full per-admin Dashboard payload, fetching only the live telemetry,
  * service health, and integrations actually referenced by this admin's cards.
+ * Each upstream source is isolated with timeouts and cached fallbacks so one slow/broken integration
+ * never stalls or fails the entire Dashboard.
  */
 export async function loadAdminDashboardPayload(session) {
   const ctx = buildDashboardStaticContext(session);
 
   const [telemetry, serviceHealth, integrationResults] = await Promise.all([
-    ctx.needsTelemetry ? getSystemTelemetry() : Promise.resolve(null),
-    ctx.needsHealthSummary ? getHealthSummary(ctx.allApps) : Promise.resolve(null),
+    ctx.needsTelemetry
+      ? withTimeout(
+          getSystemTelemetry(),
+          6_500,
+          () => getCachedSystemTelemetry()
+        )
+      : Promise.resolve(null),
+    ctx.needsHealthSummary
+      ? withTimeout(
+          getHealthSummary(ctx.allApps),
+          6_500,
+          () => getCachedHealthSummary(ctx.allApps)
+        )
+      : Promise.resolve(null),
     Promise.all(
-      ctx.integrationRowsToFetch.map(async (row) => [
-        String(row.id),
-        await fetchIntegrationWidgetData(row),
-      ])
+      ctx.integrationRowsToFetch.map(async (row) => {
+        const provider = getWidgetProvider(row.provider);
+        const result = await withTimeout(
+          fetchIntegrationWidgetData(row),
+          9_000,
+          () => ({
+            ok: false,
+            icon: provider?.icon || `di:${row.provider}`,
+            providerName: provider?.name || row.provider,
+            error: 'Integration request timed out.',
+            metrics: [],
+            allMetrics: {},
+            fetchedAt: Date.now(),
+          })
+        );
+        return [String(row.id), result];
+      })
     ),
   ]);
 

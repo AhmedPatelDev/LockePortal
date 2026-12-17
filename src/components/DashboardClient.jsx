@@ -37,6 +37,7 @@ export default function DashboardClient({
   session,
   initialData,
   onDataChange,
+  managedHydration = false,
   initialPreferences = {},
   systemSettings = {},
 }) {
@@ -99,25 +100,64 @@ export default function DashboardClient({
 
   const fetchData = useCallback(async () => {
     setRefreshing(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12_000);
     try {
-      const res = await fetch('/api/dashboard/data', { cache: 'no-store' });
-      if (res.ok) {
-        const json = await res.json();
+      const res = await fetch('/api/dashboard/data', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json && typeof json === 'object') {
         setData(json);
+      } else {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                isHydratingLive: false,
+                loadError:
+                  json?.error || `Dashboard data request failed (HTTP ${res.status}).`,
+              }
+            : prev
+        );
       }
-    } catch {
-      // Ignore transient network errors
+    } catch (err) {
+      const msg =
+        err?.name === 'AbortError'
+          ? 'Dashboard metrics request timed out.'
+          : 'Network error loading live dashboard metrics.';
+      setData((prev) =>
+        prev ? { ...prev, isHydratingLive: false, loadError: msg } : prev
+      );
     } finally {
+      clearTimeout(timeoutId);
       setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    if (data?.isHydratingLive && !hydratedLiveRef.current) {
+    if (!initialData) return;
+    setData((prev) => {
+      if (!prev) return initialData;
+      if (initialData === prev) return prev;
+      if (
+        (initialData.fetchedAt && initialData.fetchedAt !== prev.fetchedAt) ||
+        (initialData.isHydratingLive === false && prev.isHydratingLive === true) ||
+        (initialData.loadError && initialData.loadError !== prev.loadError)
+      ) {
+        return initialData;
+      }
+      return prev;
+    });
+  }, [initialData]);
+
+  useEffect(() => {
+    if (!managedHydration && data?.isHydratingLive && !hydratedLiveRef.current) {
       hydratedLiveRef.current = true;
       fetchData();
     }
-  }, [data?.isHydratingLive, fetchData]);
+  }, [managedHydration, data?.isHydratingLive, fetchData]);
 
   useEffect(() => {
     if (data) {
@@ -1047,6 +1087,8 @@ export default function DashboardClient({
                           <DashboardCardBody
                             card={card}
                             data={data}
+                            isHydrating={Boolean(data?.isHydratingLive)}
+                            onRetry={fetchData}
                             openInNewTab={openInNewTab}
                             onToggleRssSave={handleToggleRssSave}
                             onRefreshRss={handleRefreshRss}
@@ -1189,6 +1231,8 @@ export default function DashboardClient({
                           <DashboardCardBody
                             card={card}
                             data={data}
+                            isHydrating={Boolean(data?.isHydratingLive)}
+                            onRetry={fetchData}
                             openInNewTab={openInNewTab}
                             onToggleRssSave={handleToggleRssSave}
                             onRefreshRss={handleRefreshRss}

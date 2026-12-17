@@ -216,7 +216,7 @@ function pushSample(arr, value) {
   }
 }
 
-async function collectTelemetry() {
+function buildTelemetrySnapshot(gpuValue) {
   const store = getStore();
   const current = readCpuTimes();
   const cpuPct = round(calcCpuPercent(store.previousCpu, current));
@@ -228,7 +228,7 @@ async function collectTelemetry() {
 
   const ram = readMemory();
   const disk = readDisk();
-  const gpu = await cachedGpu();
+  const gpu = gpuValue || store.gpuCache.value || { available: false };
   const load = os.loadavg().map((v) => round(v, 2));
 
   pushSample(store.history.cpu, cpuPct);
@@ -260,6 +260,25 @@ async function collectTelemetry() {
 }
 
 /**
+ * Synchronously return cached telemetry, or an instant CPU/RAM/Disk snapshot
+ * without waiting for GPU subprocess probing.
+ */
+export function getCachedSystemTelemetry() {
+  const store = getStore();
+  if (store.statsCache.value) {
+    return store.statsCache.value;
+  }
+  const snapshot = buildTelemetrySnapshot(store.gpuCache.value || { available: false });
+  store.statsCache = { at: Date.now(), value: snapshot, pending: store.statsCache.pending };
+  return snapshot;
+}
+
+async function collectTelemetry() {
+  const gpu = await cachedGpu();
+  return buildTelemetrySnapshot(gpu);
+}
+
+/**
  * Return cached host CPU, RAM, Disk, and optional NVIDIA GPU telemetry + rolling history.
  */
 export function getSystemTelemetry() {
@@ -275,9 +294,10 @@ export function getSystemTelemetry() {
       store.statsCache = { at: Date.now(), value, pending: null };
       return value;
     })
-    .catch((err) => {
-      store.statsCache = { at: 0, value: null, pending: null };
-      throw err;
+    .catch(() => {
+      const fallback = getCachedSystemTelemetry();
+      store.statsCache = { at: Date.now(), value: fallback, pending: null };
+      return fallback;
     });
 
   return store.statsCache.pending;
