@@ -1005,7 +1005,7 @@ export function DashboardCardBody({
         <RssCardBody
           card={card}
           rss={data?.rss}
-          onToggleSave={onToggleSave}
+          onToggleSave={onToggleRssSave}
           onRefreshRss={onRefreshRss}
           rssRefreshing={rssRefreshing}
         />
