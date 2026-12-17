@@ -1,60 +1,38 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import AppIcon from '@/components/AppIcon';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import WorkspaceShell from '@/components/WorkspaceShell';
+import { DashboardCardBody } from '@/components/dashboard/DashboardCards';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CloseIcon,
+  PencilIcon,
+  PlusIcon,
+  RefreshIcon,
+  SlidersIcon,
+} from '@/components/dashboard/DashboardIcons';
+import WidgetModal from '@/components/dashboard/WidgetModal';
+import {
+  CARD_TYPE_META,
+  COL_SPAN_CLASSES,
+  COL_SPAN_STEPS,
+  ROW_SPAN_CLASSES,
+  clampColSpan,
+  clampRowSpan,
+} from '@/lib/dashboard';
 
-function Sparkline({ samples = [], color = '#e4e4e7' }) {
-  const points =
-    samples.length >= 2 ? samples : [samples[0] ?? 0, samples[0] ?? 0];
-  const max = 100;
-  const width = 140;
-  const height = 26;
-  const coords = points
-    .map((val, idx) => {
-      const x = (idx / Math.max(1, points.length - 1)) * width;
-      const clamped = Math.max(0, Math.min(max, Number(val) || 0));
-      const y = height - (clamped / max) * (height - 4) - 2;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="h-6 w-full overflow-visible"
-      aria-hidden="true"
-    >
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={coords}
-      />
-    </svg>
-  );
+function stepColSpan(current, delta) {
+  if (delta > 0) {
+    const next = COL_SPAN_STEPS.find((s) => s > current);
+    return next || 12;
+  }
+  const prev = [...COL_SPAN_STEPS].reverse().find((s) => s < current);
+  return prev || 2;
 }
-
-function formatUptime(seconds) {
-  const s = Number(seconds);
-  if (!Number.isFinite(s) || s < 0) return '—';
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}m`;
-}
-
-const SPAN_CLASSES = {
-  1: 'sm:col-span-1',
-  2: 'sm:col-span-2',
-  3: 'sm:col-span-2 lg:col-span-3',
-  4: 'sm:col-span-2 lg:col-span-3 xl:col-span-4',
-};
 
 export default function DashboardClient({
   session,
@@ -65,15 +43,22 @@ export default function DashboardClient({
   const [data, setData] = useState(initialData);
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [reordering, setReordering] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   const [dragId, setDragId] = useState(null);
+  const [modalState, setModalState] = useState(null); // null | { mode: 'add' } | { mode: 'edit', card }
+  const [undoCard, setUndoCard] = useState(null);
+  const [rssRefreshing, setRssRefreshing] = useState(false);
+
+  // Interactive pointer drag-resize state: { cardId, startX, startY, origCol, origRow, liveCol, liveRow, colWidth, rowHeight }
+  const [resizeState, setResizeState] = useState(null);
+  const resizeRef = useRef(null);
+  const gridRef = useRef(null);
+  const undoTimerRef = useRef(null);
 
   const fetchData = useCallback(async () => {
     setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/dashboard/widgets/data', {
-        cache: 'no-store',
-      });
+      const res = await fetch('/api/dashboard/data', { cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -87,26 +72,131 @@ export default function DashboardClient({
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState !== 'hidden') {
+      if (
+        document.visibilityState !== 'hidden' &&
+        !modalState &&
+        !resizeRef.current &&
+        !dragId
+      ) {
         fetchData();
       }
-    }, 10_000);
+    }, 15_000);
     return () => clearInterval(timer);
-  }, [fetchData]);
+  }, [fetchData, modalState, dragId]);
 
-  async function persistOrder(nextWidgets) {
-    setData((prev) => ({ ...prev, widgets: nextWidgets }));
-    try {
-      await fetch('/api/admin/dashboard/widgets/reorder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: nextWidgets.map((w) => w.id) }),
-      });
-    } catch {}
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    };
+  }, []);
+
+  async function patchCard(cardId, patch) {
+    setData((prev) => ({
+      ...prev,
+      cards: (prev.cards || []).map((c) =>
+        c.id === cardId ? { ...c, ...patch } : c
+      ),
+    }));
+
+    const res = await fetch(`/api/dashboard/cards/${cardId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+
+    if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (json.card) {
+        setData((prev) => ({
+          ...prev,
+          cards: (prev.cards || []).map((c) =>
+            c.id === cardId ? json.card : c
+          ),
+        }));
+      }
+    }
+    return res;
   }
 
-  function moveWidget(index, delta) {
-    const list = [...(data.widgets || [])];
+  async function handleSaveModal(payload) {
+    if (modalState?.mode === 'edit' && payload.id) {
+      const res = await fetch(`/api/dashboard/cards/${payload.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: payload.title,
+          config: payload.config,
+          col_span: payload.col_span,
+          row_span: payload.row_span,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Failed to update card.');
+    } else {
+      const res = await fetch('/api/dashboard/cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Failed to create card.');
+    }
+    setModalState(null);
+    await fetchData();
+  }
+
+  async function handleDeleteCard(card) {
+    setData((prev) => ({
+      ...prev,
+      cards: (prev.cards || []).filter((c) => c.id !== card.id),
+    }));
+    setUndoCard(card);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = setTimeout(() => setUndoCard(null), 6000);
+
+    try {
+      await fetch(`/api/dashboard/cards/${card.id}`, { method: 'DELETE' });
+    } catch {
+      await fetchData();
+    }
+  }
+
+  async function handleUndoDelete() {
+    if (!undoCard) return;
+    const restored = undoCard;
+    setUndoCard(null);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+
+    await fetch('/api/dashboard/cards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        card_type: restored.card_type,
+        title: restored.title,
+        config: restored.config,
+        col_span: restored.col_span,
+        row_span: restored.row_span,
+        collapsed: restored.collapsed,
+      }),
+    });
+    await fetchData();
+  }
+
+  async function persistOrder(nextCards) {
+    setData((prev) => ({ ...prev, cards: nextCards }));
+    try {
+      await fetch('/api/dashboard/cards/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: nextCards.map((c) => c.id) }),
+      });
+    } catch {
+      // Ignore
+    }
+  }
+
+  function moveCard(index, delta) {
+    const list = [...(data.cards || [])];
     const target = index + delta;
     if (target < 0 || target >= list.length) return;
     const [item] = list.splice(index, 1);
@@ -116,9 +206,9 @@ export default function DashboardClient({
 
   function handleDrop(targetId) {
     if (!dragId || dragId === targetId) return;
-    const list = [...(data.widgets || [])];
-    const fromIdx = list.findIndex((w) => w.id === dragId);
-    const toIdx = list.findIndex((w) => w.id === targetId);
+    const list = [...(data.cards || [])];
+    const fromIdx = list.findIndex((c) => c.id === dragId);
+    const toIdx = list.findIndex((c) => c.id === targetId);
     if (fromIdx === -1 || toIdx === -1) return;
     const [moved] = list.splice(fromIdx, 1);
     list.splice(toIdx, 0, moved);
@@ -126,21 +216,175 @@ export default function DashboardClient({
     persistOrder(list);
   }
 
-  const widgets = data?.widgets || [];
-  const filteredWidgets = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return widgets;
-    return widgets.filter(
-      (w) =>
-        (w.title || '').toLowerCase().includes(needle) ||
-        (w.provider || '').toLowerCase().includes(needle) ||
-        (w.type || '').toLowerCase().includes(needle)
-    );
-  }, [widgets, query]);
+  // Interactive pointer drag-resize handle
+  function beginResize(e, card) {
+    e.preventDefault();
+    e.stopPropagation();
 
-  const telemetry = data?.telemetry;
-  const serviceHealth = data?.serviceHealth;
-  const integrations = data?.integrations || {};
+    const gridWidth = gridRef.current?.clientWidth || 1200;
+    const colWidth = Math.max(60, gridWidth / 12);
+    const rowHeight = 160;
+
+    const initial = {
+      cardId: card.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origCol: card.col_span,
+      origRow: card.row_span,
+      liveCol: card.col_span,
+      liveRow: card.row_span,
+      colWidth,
+      rowHeight,
+    };
+
+    resizeRef.current = initial;
+    setResizeState(initial);
+
+    function onPointerMove(moveEvent) {
+      const curr = resizeRef.current;
+      if (!curr) return;
+      const dx = moveEvent.clientX - curr.startX;
+      const dy = moveEvent.clientY - curr.startY;
+      const nextCol = clampColSpan(
+        curr.origCol + Math.round(dx / curr.colWidth),
+        curr.origCol
+      );
+      const nextRow = clampRowSpan(
+        curr.origRow + Math.round(dy / curr.rowHeight),
+        curr.origRow
+      );
+      if (nextCol !== curr.liveCol || nextRow !== curr.liveRow) {
+        const updated = { ...curr, liveCol: nextCol, liveRow: nextRow };
+        resizeRef.current = updated;
+        setResizeState(updated);
+      }
+    }
+
+    async function onPointerUp() {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      const curr = resizeRef.current;
+      resizeRef.current = null;
+      setResizeState(null);
+      if (curr && (curr.liveCol !== curr.origCol || curr.liveRow !== curr.origRow)) {
+        await patchCard(curr.cardId, {
+          col_span: curr.liveCol,
+          row_span: curr.liveRow,
+          ...(curr.liveRow !== curr.origRow ? { collapsed: false } : {}),
+        });
+      }
+    }
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  }
+
+  async function handleToggleRssSave(article) {
+    try {
+      const res = await fetch('/api/rss/saved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dedupe_key: article.dedupe_key,
+          article_id: article.id,
+          feed_id: article.feed_id,
+          title: article.title,
+          url: article.url,
+          summary: article.summary,
+          image_url: article.image_url,
+          source_name: article.source_name,
+          source_favicon: article.source_favicon,
+          published_at: article.published_at,
+        }),
+      });
+      if (res.ok) {
+        await fetchData();
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  async function handleRefreshRss(cfg) {
+    setRssRefreshing(true);
+    try {
+      const payload = {};
+      if (cfg?.mode === 'category' && cfg?.categoryId) {
+        payload.categoryId = Number(cfg.categoryId);
+      } else if (cfg?.mode === 'feed' && cfg?.feedId) {
+        payload.feedId = Number(cfg.feedId);
+      }
+      await fetch('/api/rss/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      await fetchData();
+    } catch {
+      // Ignore
+    } finally {
+      setRssRefreshing(false);
+    }
+  }
+
+  const cards = data?.cards || [];
+  const apps = data?.apps || [];
+  const bookmarks = data?.bookmarks || [];
+  const rssArticles = data?.rss?.articles || [];
+  const availableIntegrations = data?.availableIntegrations || [];
+
+  const filteredCards = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return cards;
+    return cards.filter((card) => {
+      if ((card.title || '').toLowerCase().includes(needle)) return true;
+      if ((card.card_type || '').toLowerCase().includes(needle)) return true;
+      const metaLabel = CARD_TYPE_META[card.card_type]?.label || '';
+      if (metaLabel.toLowerCase().includes(needle)) return true;
+
+      if (card.card_type === 'integration') {
+        const intg = availableIntegrations.find(
+          (a) => Number(a.id) === Number(card.config?.integrationId)
+        );
+        if (
+          intg &&
+          (`${intg.title} ${intg.providerName}`.toLowerCase().includes(needle))
+        ) {
+          return true;
+        }
+      }
+      if (card.card_type === 'custom_metrics') {
+        const items = card.config?.items || [];
+        if (
+          items.some((i) =>
+            `${i.label || ''} ${i.metricKey || ''}`.toLowerCase().includes(needle)
+          )
+        ) {
+          return true;
+        }
+      }
+      if (card.card_type === 'portal_app') {
+        const app = apps.find((a) => Number(a.id) === Number(card.config?.appId));
+        if (app && app.name.toLowerCase().includes(needle)) return true;
+      }
+      if (card.card_type === 'portal_group') {
+        const cat = (card.config?.category || '').toLowerCase();
+        if (cat.includes(needle)) return true;
+        if (apps.some((a) => a.name.toLowerCase().includes(needle))) return true;
+      }
+      if (card.card_type === 'bookmarks') {
+        if (bookmarks.some((b) => b.title.toLowerCase().includes(needle))) {
+          return true;
+        }
+      }
+      if (card.card_type === 'rss') {
+        if (rssArticles.some((a) => a.title.toLowerCase().includes(needle))) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }, [cards, query, availableIntegrations, apps, bookmarks, rssArticles]);
 
   return (
     <WorkspaceShell
@@ -150,407 +394,344 @@ export default function DashboardClient({
       systemSettings={systemSettings}
       query={query}
       onQueryChange={setQuery}
-      searchPlaceholder="Filter widgets or press Enter to search {engine}..."
+      searchPlaceholder="Filter cards or press Enter to search {engine}..."
     >
       {(prefs) => {
         const uiScale = Number(prefs?.ui_scale) || 1;
+        const openInNewTab = prefs?.open_in_new_tab !== false;
+
         return (
           <div
             data-ui-scale={uiScale}
             style={uiScale !== 1 ? { zoom: uiScale } : undefined}
           >
+            {/* Top Dashboard Action Bar */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-                Operations Dashboard · {filteredWidgets.length} widgets
+              <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                <span>Dashboard · {filteredCards.length} cards</span>
+                {customizing && (
+                  <span className="rounded border border-amber-500/40 bg-amber-950/40 px-1.5 py-0.5 text-[10px] text-amber-300">
+                    Customize Mode
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setReordering((prev) => !prev)}
-                  className={
-                    reordering
-                      ? 'cursor-pointer rounded-lg border border-zinc-600 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-100'
-                      : 'cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
-                  }
+                  onClick={() => setModalState({ mode: 'add' })}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition hover:bg-zinc-200"
                 >
-                  {reordering ? 'Done Reordering' : 'Reorder'}
+                  <PlusIcon className="h-3.5 w-3.5" />
+                  Add Widget
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCustomizing((prev) => !prev)}
+                  className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                    customizing
+                      ? 'border-zinc-500 bg-zinc-800 text-zinc-100'
+                      : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
+                  }`}
+                >
+                  <SlidersIcon className="h-3.5 w-3.5" />
+                  {customizing ? 'Done' : 'Customize'}
                 </button>
 
                 <button
                   type="button"
                   onClick={fetchData}
                   disabled={refreshing}
-                  className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
                 >
+                  <RefreshIcon
+                    className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                  />
                   {refreshing ? 'Refreshing...' : 'Refresh'}
                 </button>
 
                 <Link
                   href="/settings?tab=dashboard"
-                  className="rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
                 >
-                  Configure
+                  Integrations
                 </Link>
               </div>
             </div>
 
-          {filteredWidgets.length === 0 ? (
-            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-6 text-center">
-              <p className="text-xs font-medium text-zinc-200">
-                {query.trim()
-                  ? `No widgets match "${query.trim()}".`
-                  : 'All dashboard widgets are currently disabled.'}
-              </p>
-              {!query.trim() && (
-                <div className="mt-3">
-                  <Link
-                    href="/settings?tab=dashboard"
-                    className="inline-flex rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
-                  >
-                    Open Dashboard &amp; Integrations
-                  </Link>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
-              {filteredWidgets.map((widget, idx) => {
-                const spanClass =
-                  SPAN_CLASSES[widget.grid_span] || SPAN_CLASSES[1];
+            {undoCard && (
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-2.5 text-xs text-zinc-200">
+                <span>
+                  Removed <strong>{undoCard.title}</strong> from your dashboard.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleUndoDelete}
+                  className="cursor-pointer rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-zinc-200"
+                >
+                  Undo
+                </button>
+              </div>
+            )}
 
-                return (
-                  <div
-                    key={widget.id}
-                    draggable={reordering}
-                    onDragStart={() => setDragId(widget.id)}
-                    onDragOver={(e) => {
-                      if (reordering) e.preventDefault();
-                    }}
-                    onDrop={() => {
-                      if (reordering) handleDrop(widget.id);
-                    }}
-                    className={`lp-panel rounded-xl border bg-zinc-900/80 p-3 transition ${spanClass} ${
-                      reordering
-                        ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
-                        : 'border-zinc-800/80'
-                    }`}
-                  >
-                    {reordering && (
-                      <div className="mb-2 flex items-center justify-between border-b border-zinc-800 pb-1.5 text-[11px] text-zinc-400">
-                        <span className="font-mono">Drag or move</span>
-                        <div className="flex items-center gap-1">
+            {filteredCards.length === 0 ? (
+              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-8 text-center">
+                <p className="text-sm font-medium text-zinc-200">
+                  {query.trim()
+                    ? `No dashboard widgets match "${query.trim()}".`
+                    : 'Your personal admin dashboard is empty.'}
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Add Portal icons, grouped apps, Bookmarks, RSS streams, Service Integrations, or custom cross-metric cards.
+                </p>
+                {!query.trim() && (
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() => setModalState({ mode: 'add' })}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200"
+                    >
+                      <PlusIcon className="h-3.5 w-3.5" />
+                      Add Your First Widget
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                ref={gridRef}
+                className="grid grid-flow-row-dense grid-cols-1 gap-3 md:grid-cols-6 xl:grid-cols-12"
+              >
+                {filteredCards.map((card, idx) => {
+                  const isResizingThis = resizeState?.cardId === card.id;
+                  const effectiveCol = isResizingThis
+                    ? resizeState.liveCol
+                    : card.col_span;
+                  const effectiveRow = card.collapsed
+                    ? 1
+                    : isResizingThis
+                      ? resizeState.liveRow
+                      : card.row_span;
+
+                  const colClass =
+                    COL_SPAN_CLASSES[effectiveCol] || COL_SPAN_CLASSES[4];
+                  const rowClass = card.collapsed
+                    ? 'row-span-1 self-start'
+                    : ROW_SPAN_CLASSES[effectiveRow] || ROW_SPAN_CLASSES[1];
+
+                  const minHeightStyle =
+                    !card.collapsed && effectiveRow > 1
+                      ? { minHeight: `${effectiveRow * 165}px` }
+                      : undefined;
+
+                  return (
+                    <section
+                      key={card.id}
+                      draggable={customizing}
+                      onDragStart={() => setDragId(card.id)}
+                      onDragOver={(e) => {
+                        if (customizing) e.preventDefault();
+                      }}
+                      onDrop={() => {
+                        if (customizing) handleDrop(card.id);
+                      }}
+                      style={minHeightStyle}
+                      className={`lp-panel group/card relative flex flex-col rounded-xl border bg-zinc-900/80 p-3 transition ${colClass} ${rowClass} ${
+                        customizing
+                          ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
+                          : isResizingThis
+                            ? 'border-sky-500/70 ring-1 ring-sky-500/40'
+                            : 'border-zinc-800/80'
+                      }`}
+                    >
+                      {/* Card Header */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <h2 className="truncate text-xs font-semibold text-zinc-100">
+                            {card.title ||
+                              CARD_TYPE_META[card.card_type]?.defaultTitle ||
+                              'Widget'}
+                          </h2>
+                          {isResizingThis && (
+                            <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+                              {effectiveCol}×{effectiveRow}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Header Action Buttons */}
+                        <div className="flex shrink-0 items-center gap-1">
+                          {customizing && (
+                            <div className="mr-1 hidden items-center gap-0.5 sm:flex">
+                              <button
+                                type="button"
+                                onClick={() => moveCard(idx, -1)}
+                                disabled={idx === 0}
+                                title="Move left"
+                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 p-1 text-zinc-400 hover:text-zinc-100 disabled:opacity-30"
+                              >
+                                <ArrowLeftIcon className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveCard(idx, 1)}
+                                disabled={idx === filteredCards.length - 1}
+                                title="Move right"
+                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 p-1 text-zinc-400 hover:text-zinc-100 disabled:opacity-30"
+                              >
+                                <ArrowRightIcon className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  patchCard(card.id, {
+                                    col_span: stepColSpan(card.col_span, -1),
+                                  })
+                                }
+                                title="Narrower"
+                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
+                              >
+                                W−
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  patchCard(card.id, {
+                                    col_span: stepColSpan(card.col_span, 1),
+                                  })
+                                }
+                                title="Wider"
+                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
+                              >
+                                W+
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  patchCard(card.id, {
+                                    row_span: Math.max(1, card.row_span - 1),
+                                  })
+                                }
+                                title="Shorter"
+                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
+                              >
+                                H−
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  patchCard(card.id, {
+                                    row_span: Math.min(4, card.row_span + 1),
+                                    collapsed: false,
+                                  })
+                                }
+                                title="Taller"
+                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
+                              >
+                                H+
+                              </button>
+                            </div>
+                          )}
+
                           <button
                             type="button"
-                            onClick={() => moveWidget(idx, -1)}
-                            disabled={idx === 0}
-                            className="cursor-pointer rounded border border-zinc-700 px-1.5 py-0.5 text-zinc-200 disabled:opacity-40"
+                            onClick={() =>
+                              setModalState({ mode: 'edit', card })
+                            }
+                            title="Edit widget"
+                            aria-label={`Edit ${card.title}`}
+                            className="cursor-pointer rounded-md p-1 text-zinc-500 opacity-80 transition hover:bg-zinc-800 hover:text-zinc-100 sm:opacity-0 sm:group-hover/card:opacity-100"
                           >
-                            ←
+                            <PencilIcon className="h-3 w-3" />
                           </button>
+
                           <button
                             type="button"
-                            onClick={() => moveWidget(idx, 1)}
-                            disabled={idx === filteredWidgets.length - 1}
-                            className="cursor-pointer rounded border border-zinc-700 px-1.5 py-0.5 text-zinc-200 disabled:opacity-40"
+                            onClick={() =>
+                              patchCard(card.id, {
+                                collapsed: !card.collapsed,
+                              })
+                            }
+                            title={
+                              card.collapsed ? 'Open widget' : 'Minimize widget'
+                            }
+                            aria-label={
+                              card.collapsed ? 'Open widget' : 'Minimize widget'
+                            }
+                            className="cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
                           >
-                            →
+                            {card.collapsed ? (
+                              <ChevronDownIcon className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronUpIcon className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCard(card)}
+                            title="Remove widget from dashboard"
+                            aria-label={`Remove ${card.title}`}
+                            className="cursor-pointer rounded-md p-1 text-zinc-500 opacity-80 transition hover:bg-red-950/60 hover:text-red-300 sm:opacity-0 sm:group-hover/card:opacity-100"
+                          >
+                            <CloseIcon className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
-                    )}
 
-                    {widget.type === 'telemetry' && telemetry && (
-                      <TelemetryCard widget={widget} telemetry={telemetry} />
-                    )}
+                      {/* Card Body */}
+                      {!card.collapsed && (
+                        <div className="mt-2.5 flex-1 overflow-y-auto">
+                          <DashboardCardBody
+                            card={card}
+                            data={data}
+                            openInNewTab={openInNewTab}
+                            onToggleRssSave={handleToggleRssSave}
+                            onRefreshRss={handleRefreshRss}
+                            rssRefreshing={rssRefreshing}
+                          />
+                        </div>
+                      )}
 
-                    {widget.type === 'service_health' && serviceHealth && (
-                      <ServiceHealthCard
-                        widget={widget}
-                        summary={serviceHealth}
-                      />
-                    )}
+                      {/* Interactive Bottom-Right Resize Handle */}
+                      {!card.collapsed && (
+                        <div
+                          role="separator"
+                          aria-label="Drag to resize widget"
+                          title="Drag to resize width & height"
+                          onPointerDown={(e) => beginResize(e, card)}
+                          className="absolute bottom-1 right-1 flex h-4 w-4 cursor-nwse-resize items-end justify-end rounded p-0.5 text-zinc-600 opacity-60 transition hover:text-zinc-300 group-hover/card:opacity-100"
+                        >
+                          <svg
+                            viewBox="0 0 12 12"
+                            className="h-2.5 w-2.5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                          >
+                            <path d="M11 6L6 11M11 2L2 11" />
+                          </svg>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
 
-                    {widget.type === 'service_integration' && (
-                      <IntegrationCard
-                        widget={widget}
-                        result={integrations[widget.id]}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+            {modalState && (
+              <WidgetModal
+                mode={modalState.mode}
+                initialCard={modalState.card || null}
+                data={data}
+                onClose={() => setModalState(null)}
+                onSave={handleSaveModal}
+              />
+            )}
           </div>
         );
       }}
     </WorkspaceShell>
-  );
-}
-
-function TelemetryCard({ widget, telemetry }) {
-  const cfg = widget.config || {};
-  const sparklines = cfg.displayMode === 'sparklines';
-  const rows = [];
-
-  if (cfg.showCpu !== false) {
-    rows.push({
-      label: 'CPU',
-      percent: telemetry.cpu?.percent ?? 0,
-      detail: `${telemetry.cpu?.cores ?? 0} cores · load ${(telemetry.cpu?.load || [0])[0]}`,
-      history: telemetry.history?.cpu || [],
-      color: '#34d399',
-    });
-  }
-  if (cfg.showRam !== false) {
-    rows.push({
-      label: 'RAM',
-      percent: telemetry.ram?.percent ?? 0,
-      detail: `${telemetry.ram?.usedGb ?? 0} / ${telemetry.ram?.totalGb ?? 0} GiB`,
-      history: telemetry.history?.ram || [],
-      color: '#38bdf8',
-    });
-  }
-  if (cfg.showDisk !== false && telemetry.disk?.available) {
-    rows.push({
-      label: 'DISK',
-      percent: telemetry.disk?.percent ?? 0,
-      detail: `${telemetry.disk?.usedGb ?? 0} / ${telemetry.disk?.totalGb ?? 0} GiB`,
-      history: telemetry.history?.disk || [],
-      color: '#fbbf24',
-    });
-  }
-  if (cfg.showGpu !== false && telemetry.gpu?.available) {
-    rows.push({
-      label: 'GPU',
-      percent: telemetry.gpu?.utilization ?? 0,
-      detail:
-        telemetry.gpu.temperature != null
-          ? `${telemetry.gpu.temperature}°C · ${telemetry.gpu.name}`
-          : telemetry.gpu.name,
-      history: telemetry.history?.gpu || [],
-      color: '#a78bfa',
-    });
-  }
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate text-xs font-semibold text-zinc-100">
-            {widget.title || 'System Telemetry'}
-          </h2>
-          <span className="shrink-0 font-mono text-[10px] text-zinc-500">
-            Up {formatUptime(telemetry.uptime)}
-          </span>
-        </div>
-        <span className="shrink-0 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-          {sparklines ? 'Sparklines' : 'Bars'}
-        </span>
-      </div>
-
-      <div
-        className={`grid grid-cols-2 gap-1.5 ${
-          widget.grid_span >= 2 ? 'sm:grid-cols-4' : ''
-        }`}
-      >
-        {rows.map((row) => (
-          <div
-            key={row.label}
-            className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-1.5"
-          >
-            <div className="flex items-baseline justify-between gap-1.5">
-              <span className="font-mono text-[10px] font-medium text-zinc-400">
-                {row.label}
-              </span>
-              <span className="font-mono text-xs font-semibold tabular-nums text-zinc-100">
-                {row.percent}%
-              </span>
-            </div>
-
-            {sparklines ? (
-              <div className="mt-1">
-                <Sparkline samples={row.history} color={row.color} />
-              </div>
-            ) : (
-              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, row.percent))}%`,
-                    backgroundColor: row.color,
-                  }}
-                />
-              </div>
-            )}
-
-            <p className="mt-1 truncate font-mono text-[10px] text-zinc-500">
-              {row.detail}
-            </p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ServiceHealthCard({ widget, summary }) {
-  const showOfflineList = widget.config?.showOfflineList !== false;
-  const pct =
-    summary.monitored > 0
-      ? Math.round((summary.online / summary.monitored) * 100)
-      : 100;
-
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate text-xs font-semibold text-zinc-100">
-            {widget.title || 'Service Health'}
-          </h2>
-          <span className="shrink-0 font-mono text-[10px] text-zinc-500">
-            {summary.monitored}/{summary.total}
-          </span>
-        </div>
-        <span
-          className={
-            summary.offline > 0
-              ? 'shrink-0 rounded border border-red-900/70 bg-red-950/60 px-1.5 py-0.5 font-mono text-[10px] text-red-300'
-              : 'shrink-0 rounded border border-emerald-900/70 bg-emerald-950/60 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300'
-          }
-        >
-          {summary.monitored === 0 ? 'No checks' : `${pct}% up`}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-3 gap-1.5">
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2 py-1.5">
-          <div className="font-mono text-[10px] text-zinc-400">ONLINE</div>
-          <div className="font-mono text-sm font-semibold tabular-nums text-emerald-300">
-            {summary.online}
-          </div>
-        </div>
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2 py-1.5">
-          <div className="font-mono text-[10px] text-zinc-400">OFFLINE</div>
-          <div
-            className={`font-mono text-sm font-semibold tabular-nums ${
-              summary.offline > 0 ? 'text-red-400' : 'text-zinc-200'
-            }`}
-          >
-            {summary.offline}
-          </div>
-        </div>
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2 py-1.5">
-          <div className="font-mono text-[10px] text-zinc-400">UNKNOWN</div>
-          <div className="font-mono text-sm font-semibold tabular-nums text-zinc-400">
-            {summary.unknown}
-          </div>
-        </div>
-      </div>
-
-      {showOfflineList && summary.offlineApps?.length > 0 && (
-        <div className="mt-2 max-h-24 space-y-0.5 overflow-y-auto rounded-lg border border-red-900/50 bg-red-950/20 px-2.5 py-1.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-wider text-red-300">
-            Offline Services
-          </div>
-          {summary.offlineApps.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between gap-2 text-[11px]"
-            >
-              <span className="truncate font-medium text-red-100">
-                {item.name}
-              </span>
-              <span className="shrink-0 font-mono text-[10px] text-red-300/80">
-                {item.detail}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function IntegrationCard({ widget, result }) {
-  const icon = result?.icon || `di:${widget.provider}`;
-  const metrics = result?.metrics || [];
-  const providerName = result?.providerName || widget.provider;
-  const linkedUrl = widget.linked_app_url;
-  const metricColsClass =
-    metrics.length === 3 || widget.grid_span >= 2
-      ? 'grid-cols-3'
-      : 'grid-cols-2';
-
-  return (
-    <div className="flex h-full flex-col justify-between">
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <AppIcon
-              icon={icon}
-              name={widget.title}
-              size="sm"
-              scale={0.75}
-              variant="soft"
-            />
-            <div className="min-w-0">
-              <h2 className="truncate text-xs font-semibold text-zinc-100">
-                {widget.title}
-              </h2>
-              {providerName &&
-                providerName.toLowerCase() !== widget.title.toLowerCase() && (
-                  <p className="truncate font-mono text-[10px] text-zinc-500">
-                    {providerName}
-                  </p>
-                )}
-            </div>
-          </div>
-
-          {linkedUrl && /^https?:\/\//i.test(linkedUrl) && (
-            <a
-              href={linkedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={
-                widget.linked_app_name
-                  ? `Open ${widget.linked_app_name}`
-                  : 'Open linked app'
-              }
-              className="shrink-0 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
-            >
-              Open ↗
-            </a>
-          )}
-        </div>
-
-        {result && !result.ok ? (
-          <div className="rounded-lg border border-red-900/60 bg-red-950/30 px-2.5 py-1.5 text-[11px] text-red-200">
-            {result.error || 'Failed to fetch metrics.'}
-          </div>
-        ) : metrics.length === 0 ? (
-          <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">
-            No metrics available.
-          </div>
-        ) : (
-          <div className={`grid gap-1.5 ${metricColsClass}`}>
-            {metrics.map((metric) => (
-              <div
-                key={metric.key}
-                className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2 py-1.5"
-              >
-                <div className="truncate text-[10px] text-zinc-400">
-                  {metric.label}
-                </div>
-                <div className="truncate font-mono text-xs font-semibold tabular-nums text-zinc-100">
-                  {metric.value}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }

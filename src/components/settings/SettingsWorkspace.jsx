@@ -40,8 +40,9 @@ const ADMIN_TABS = [
   },
   {
     id: 'dashboard',
-    label: 'Dashboard & Integrations',
-    subtitle: 'Configure System Telemetry, Service Health, and service widgets',
+    label: 'Integrations',
+    subtitle:
+      'Connect service integrations available to admin dashboards and custom metric cards',
   },
   {
     id: 'caddy',

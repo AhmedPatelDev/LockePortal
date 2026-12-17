@@ -8,6 +8,11 @@ import {
   hashSecretOneWay,
   verifySecretOneWay,
 } from '@/lib/crypto';
+import {
+  VALID_CARD_TYPE_SET,
+  clampColSpan,
+  clampRowSpan,
+} from '@/lib/dashboard';
 import { VALID_CARD_SIZES, VALID_GRID_MARGINS } from '@/lib/layout';
 import { VALID_THEME_IDS } from '@/lib/themes';
 
@@ -18,7 +23,7 @@ export const DEFAULT_DOCKER_HOST = '/var/run/docker.sock';
 
 export const DEFAULT_USER_PREFERENCES = {
   page_title: '',
-  landing_tab: 'portal',
+  landing_tab: 'auto',
   open_in_new_tab: true,
   theme: 'dark',
   card_density: 'comfortable',
@@ -228,6 +233,27 @@ export function getDb() {
       UNIQUE(user_sub, dedupe_key)
     );
     CREATE INDEX IF NOT EXISTS idx_rss_saved_user_at ON rss_saved_articles(user_sub, saved_at DESC);
+
+    CREATE TABLE IF NOT EXISTS admin_dashboard_state (
+      user_sub TEXT PRIMARY KEY,
+      initialized INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_dashboard_cards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_sub TEXT NOT NULL,
+      card_type TEXT NOT NULL,
+      title TEXT NOT NULL DEFAULT '',
+      config_json TEXT NOT NULL DEFAULT '{}',
+      col_span INTEGER NOT NULL DEFAULT 4,
+      row_span INTEGER NOT NULL DEFAULT 1,
+      collapsed INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT,
+      updated_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_admin_dashboard_cards_user ON admin_dashboard_cards(user_sub, sort_order ASC, id ASC);
   `);
 
   // Idempotent migration for Stage 1 databases missing users.preferences_json
@@ -292,6 +318,33 @@ export function getDb() {
       1,
       1
     );
+  }
+
+  // One-time migration: make Dashboard the default landing tab for existing admins
+  const migratedLanding = db
+    .prepare("SELECT value FROM settings WHERE key = 'migration_admin_dashboard_landing_v1'")
+    .get();
+  if (!migratedLanding || migratedLanding.value !== '1') {
+    const migrateTx = db.transaction(() => {
+      const adminUsers = db
+        .prepare('SELECT id, preferences_json FROM users WHERE is_admin = 1')
+        .all();
+      const updatePrefsStmt = db.prepare(
+        'UPDATE users SET preferences_json = ? WHERE id = ?'
+      );
+      for (const admin of adminUsers) {
+        const parsed = safeJsonParse(admin.preferences_json, {});
+        if (!parsed.landing_tab || parsed.landing_tab === 'portal') {
+          parsed.landing_tab = 'dashboard';
+          updatePrefsStmt.run(JSON.stringify(parsed), admin.id);
+        }
+      }
+      db.prepare(
+        `INSERT INTO settings (key, value) VALUES ('migration_admin_dashboard_landing_v1', '1')
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run();
+    });
+    migrateTx();
   }
 
   globalThis.__lockeportalDb = db;
@@ -680,7 +733,7 @@ export function upsertUser({ sub, username, email, groups, isAdmin }) {
   ).run(sub, username, email || null, groupsJson, isAdmin ? 1 : 0, now);
 }
 
-const VALID_LANDING = new Set(['bookmarks', 'portal', 'rss', 'services', 'dashboard']);
+const VALID_LANDING = new Set(['auto', 'bookmarks', 'portal', 'rss', 'services', 'dashboard']);
 const VALID_DENSITY = new Set(['compact', 'comfortable']);
 const VALID_CLOCK_FORMAT = new Set(['24h', '12h']);
 const VALID_WEATHER_UNIT = new Set(['C', 'F']);
@@ -1246,6 +1299,254 @@ export function reorderDashboardWidgets(orderedIds = []) {
   });
   tx();
   return listDashboardWidgets();
+}
+
+// ---------------------------------------------------------------------------
+// Per-Admin Customizable Dashboard Cards
+// ---------------------------------------------------------------------------
+
+function formatAdminDashboardCardRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    user_sub: row.user_sub,
+    card_type: row.card_type,
+    title: row.title || '',
+    config: safeJsonParse(row.config_json, {}),
+    col_span: clampColSpan(row.col_span, 4),
+    row_span: clampRowSpan(row.row_span, 1),
+    collapsed: row.collapsed === 1 || row.collapsed === true,
+    sort_order: Number.isFinite(Number(row.sort_order))
+      ? Number(row.sort_order)
+      : 0,
+    created_at: row.created_at || null,
+    updated_at: row.updated_at || null,
+  };
+}
+
+export function ensureAdminDashboardInitialized(userSub) {
+  if (!userSub) return;
+  const db = getDb();
+  const existingState = db
+    .prepare('SELECT user_sub FROM admin_dashboard_state WHERE user_sub = ?')
+    .get(String(userSub));
+  if (existingState) return;
+
+  const now = new Date().toISOString();
+  const tx = db.transaction(() => {
+    const again = db
+      .prepare('SELECT user_sub FROM admin_dashboard_state WHERE user_sub = ?')
+      .get(String(userSub));
+    if (again) return;
+
+    db.prepare(
+      'INSERT INTO admin_dashboard_state (user_sub, initialized, updated_at) VALUES (?, 1, ?)'
+    ).run(String(userSub), now);
+
+    const insertCard = db.prepare(
+      `INSERT INTO admin_dashboard_cards (
+        user_sub, card_type, title, config_json, col_span, row_span,
+        collapsed, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+
+    // Seed only clean starter cards (never force service integrations onto all admins)
+    insertCard.run(
+      String(userSub),
+      'telemetry',
+      'System Telemetry',
+      JSON.stringify({
+        displayMode: 'bars',
+        showCpu: true,
+        showRam: true,
+        showDisk: true,
+        showGpu: true,
+      }),
+      6,
+      1,
+      0,
+      0,
+      now,
+      now
+    );
+
+    insertCard.run(
+      String(userSub),
+      'service_health',
+      'Service Health',
+      JSON.stringify({ showOfflineList: true, section: 'all' }),
+      6,
+      1,
+      0,
+      1,
+      now,
+      now
+    );
+  });
+  tx();
+}
+
+export function listAdminDashboardCards(userSub) {
+  if (!userSub) return [];
+  ensureAdminDashboardInitialized(userSub);
+  const db = getDb();
+  return db
+    .prepare(
+      'SELECT * FROM admin_dashboard_cards WHERE user_sub = ? ORDER BY sort_order ASC, id ASC'
+    )
+    .all(String(userSub))
+    .map(formatAdminDashboardCardRow);
+}
+
+export function getAdminDashboardCardById(id, userSub) {
+  if (!userSub) return null;
+  const db = getDb();
+  const row = db
+    .prepare('SELECT * FROM admin_dashboard_cards WHERE id = ? AND user_sub = ?')
+    .get(Number(id), String(userSub));
+  return formatAdminDashboardCardRow(row);
+}
+
+export function createAdminDashboardCard(userSub, input = {}) {
+  if (!userSub) throw new Error('userSub is required.');
+  const cardType = String(input.card_type || '').trim();
+  if (!VALID_CARD_TYPE_SET.has(cardType)) {
+    throw new Error(`Invalid dashboard card type "${cardType}".`);
+  }
+
+  ensureAdminDashboardInitialized(userSub);
+  const db = getDb();
+  const maxRow = db
+    .prepare(
+      'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM admin_dashboard_cards WHERE user_sub = ?'
+    )
+    .get(String(userSub));
+  const sortOrder =
+    input.sort_order !== undefined && Number.isFinite(Number(input.sort_order))
+      ? Number(input.sort_order)
+      : (maxRow?.max_order ?? -1) + 1;
+
+  const colSpan = clampColSpan(input.col_span, 4);
+  const rowSpan = clampRowSpan(input.row_span, 1);
+  const collapsed = input.collapsed ? 1 : 0;
+  const title =
+    typeof input.title === 'string' ? input.title.trim().slice(0, 80) : '';
+  const config =
+    input.config && typeof input.config === 'object' && !Array.isArray(input.config)
+      ? input.config
+      : {};
+  const now = new Date().toISOString();
+
+  const info = db
+    .prepare(
+      `INSERT INTO admin_dashboard_cards (
+        user_sub, card_type, title, config_json, col_span, row_span,
+        collapsed, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      String(userSub),
+      cardType,
+      title,
+      JSON.stringify(config),
+      colSpan,
+      rowSpan,
+      collapsed,
+      sortOrder,
+      now,
+      now
+    );
+
+  return getAdminDashboardCardById(info.lastInsertRowid, userSub);
+}
+
+export function updateAdminDashboardCard(id, userSub, patch = {}) {
+  const existing = getAdminDashboardCardById(id, userSub);
+  if (!existing) return null;
+
+  const next = {
+    title:
+      patch.title !== undefined
+        ? String(patch.title || '').trim().slice(0, 80)
+        : existing.title,
+    config:
+      patch.config !== undefined &&
+      typeof patch.config === 'object' &&
+      patch.config !== null &&
+      !Array.isArray(patch.config)
+        ? patch.config
+        : existing.config,
+    col_span:
+      patch.col_span !== undefined
+        ? clampColSpan(patch.col_span, existing.col_span)
+        : existing.col_span,
+    row_span:
+      patch.row_span !== undefined
+        ? clampRowSpan(patch.row_span, existing.row_span)
+        : existing.row_span,
+    collapsed:
+      patch.collapsed !== undefined
+        ? Boolean(patch.collapsed)
+        : existing.collapsed,
+    sort_order:
+      patch.sort_order !== undefined && Number.isFinite(Number(patch.sort_order))
+        ? Number(patch.sort_order)
+        : existing.sort_order,
+  };
+
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(
+    `UPDATE admin_dashboard_cards SET
+      title = ?, config_json = ?, col_span = ?, row_span = ?,
+      collapsed = ?, sort_order = ?, updated_at = ?
+     WHERE id = ? AND user_sub = ?`
+  ).run(
+    next.title,
+    JSON.stringify(next.config),
+    next.col_span,
+    next.row_span,
+    next.collapsed ? 1 : 0,
+    next.sort_order,
+    now,
+    existing.id,
+    String(userSub)
+  );
+
+  return getAdminDashboardCardById(existing.id, userSub);
+}
+
+export function deleteAdminDashboardCard(id, userSub) {
+  const existing = getAdminDashboardCardById(id, userSub);
+  if (!existing) return null;
+  const db = getDb();
+  db.prepare('DELETE FROM admin_dashboard_cards WHERE id = ? AND user_sub = ?').run(
+    existing.id,
+    String(userSub)
+  );
+  return existing;
+}
+
+export function reorderAdminDashboardCards(userSub, orderedIds = []) {
+  if (!userSub) return [];
+  ensureAdminDashboardInitialized(userSub);
+  if (!Array.isArray(orderedIds)) return listAdminDashboardCards(userSub);
+
+  const db = getDb();
+  const stmt = db.prepare(
+    'UPDATE admin_dashboard_cards SET sort_order = ?, updated_at = ? WHERE id = ? AND user_sub = ?'
+  );
+  const now = new Date().toISOString();
+  const tx = db.transaction(() => {
+    orderedIds.forEach((id, index) => {
+      const numericId = Number(id);
+      if (Number.isInteger(numericId) && numericId > 0) {
+        stmt.run(index, now, numericId, String(userSub));
+      }
+    });
+  });
+  tx();
+  return listAdminDashboardCards(userSub);
 }
 
 // ---------------------------------------------------------------------------

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import { resolveLandingTab } from '@/lib/dashboard';
 import {
   CARD_GAP_PRESETS,
   CARD_SIZE_OPTIONS,
@@ -31,7 +32,7 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
             { id: 'portal', label: 'Portal', desc: 'Self-hosted apps' },
             {
               id: 'rss',
-              label: 'RSS Feed',
+              label: 'RSS',
               desc: 'Categorized news & feeds',
             },
             ...(isAdmin
@@ -39,12 +40,12 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
                   {
                     id: 'dashboard',
                     label: 'Dashboard',
-                    desc: 'Operations telemetry',
+                    desc: 'Personal admin home & custom widgets',
                   },
                 ]
               : []),
           ].map((opt) => {
-            const active = prefs.landing_tab === opt.id;
+            const active = resolveLandingTab(prefs, isAdmin) === opt.id;
             return (
               <button
                 key={opt.id}

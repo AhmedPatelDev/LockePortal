@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import LockIcon from '@/components/LockIcon';
 import PortalView from '@/components/PortalView';
 import { canViewApp, sanitizeAppForUser } from '@/lib/auth';
+import { resolveLandingTab } from '@/lib/dashboard';
 import {
   getOidcConfig,
   getSystemSettings,
@@ -117,6 +119,21 @@ export default async function HomePage({ searchParams }) {
     );
   }
 
+  const preferences = getUserPreferences(session.sub);
+  const landing = resolveLandingTab(preferences, session.isAdmin);
+  if (landing === 'dashboard' && session.isAdmin) {
+    redirect('/dashboard');
+  }
+  if (landing === 'bookmarks') {
+    redirect('/bookmarks');
+  }
+  if (landing === 'rss') {
+    redirect('/rss');
+  }
+  if (landing === 'services' && session.isAdmin) {
+    redirect('/services');
+  }
+
   const rawPortalApps = listApps({ section: 'portal', onlyEnabled: true }).filter(
     (app) => canViewApp(app, session)
   );
@@ -133,7 +150,6 @@ export default async function HomePage({ searchParams }) {
   const initialHealth = session.isAdmin
     ? getAppHealthMap([...rawPortalApps, ...rawServiceApps])
     : {};
-  const preferences = getUserPreferences(session.sub);
   const systemSettings = getSystemSettings();
 
   return (

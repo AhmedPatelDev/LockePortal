@@ -181,6 +181,22 @@ function extractMetrics(provider, visibleMetrics, result) {
   return out;
 }
 
+function extractAllMetrics(provider, result) {
+  const values = result?.values || {};
+  const labels = result?.labels || {};
+  const map = {};
+  for (const metric of provider.metrics) {
+    const val = values[metric.key];
+    if (val === undefined || val === null || val === '') continue;
+    map[metric.key] = {
+      key: metric.key,
+      label: labels[metric.key] || metric.label,
+      value: String(val),
+    };
+  }
+  return map;
+}
+
 export async function fetchIntegrationWidgetData(widgetRow) {
   const provider = getWidgetProvider(widgetRow.provider);
   if (!provider) {
@@ -188,6 +204,7 @@ export async function fetchIntegrationWidgetData(widgetRow) {
       ok: false,
       error: `Unknown provider "${widgetRow.provider}"`,
       metrics: [],
+      allMetrics: {},
     };
   }
 
@@ -202,11 +219,13 @@ export async function fetchIntegrationWidgetData(widgetRow) {
       widgetRow.config?.metrics,
       result
     );
+    const allMetrics = extractAllMetrics(provider, result);
     return {
       ok: true,
       icon: provider.icon || `di:${provider.id}`,
       providerName: provider.name,
       metrics,
+      allMetrics,
       fetchedAt: Date.now(),
     };
   } catch (err) {
@@ -216,6 +235,7 @@ export async function fetchIntegrationWidgetData(widgetRow) {
       providerName: provider.name,
       error: err instanceof WidgetError ? err.message : 'Widget request failed',
       metrics: [],
+      allMetrics: {},
       fetchedAt: Date.now(),
     };
   }

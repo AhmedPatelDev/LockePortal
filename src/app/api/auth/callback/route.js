@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { resolveLandingTab } from '@/lib/dashboard';
 import { getOidcConfig, getUserPreferences, upsertUser } from '@/lib/db';
 import { exchangeCallbackCode } from '@/lib/oidc';
 import { getRequestOrigin } from '@/lib/request';
@@ -48,15 +49,18 @@ export async function GET(request) {
     upsertUser(user);
 
     const prefs = getUserPreferences(user.sub);
-    let landingPath = '/';
-    if (prefs.landing_tab === 'bookmarks') {
+    const landing = resolveLandingTab(prefs, user.isAdmin);
+    let landingPath = '/portal';
+    if (landing === 'bookmarks') {
       landingPath = '/bookmarks';
-    } else if (prefs.landing_tab === 'rss') {
+    } else if (landing === 'rss') {
       landingPath = '/rss';
-    } else if (prefs.landing_tab === 'dashboard' && user.isAdmin) {
+    } else if (landing === 'dashboard' && user.isAdmin) {
       landingPath = '/dashboard';
-    } else if (prefs.landing_tab === 'services' && user.isAdmin) {
+    } else if (landing === 'services' && user.isAdmin) {
       landingPath = '/services';
+    } else {
+      landingPath = user.isAdmin ? '/dashboard' : '/portal';
     }
 
     const response = NextResponse.redirect(new URL(landingPath, origin));
