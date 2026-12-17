@@ -55,7 +55,9 @@ export async function POST(request) {
       title,
       config,
       col_span: body?.col_span ?? meta.defaultColSpan ?? 4,
-      row_span: body?.row_span ?? meta.defaultRowSpan ?? 1,
+      row_span: body?.row_span ?? meta.defaultRowSpan ?? 2,
+      grid_x: body?.grid_x,
+      grid_y: body?.grid_y,
       collapsed: Boolean(body?.collapsed),
       sort_order: body?.sort_order,
     });

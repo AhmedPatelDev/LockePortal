@@ -5,11 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import { DashboardCardBody } from '@/components/dashboard/DashboardCards';
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   CloseIcon,
+  GripIcon,
   PencilIcon,
   PlusIcon,
   RefreshIcon,
@@ -18,21 +17,17 @@ import {
 import WidgetModal from '@/components/dashboard/WidgetModal';
 import {
   CARD_TYPE_META,
-  COL_SPAN_CLASSES,
-  COL_SPAN_STEPS,
-  ROW_SPAN_CLASSES,
+  GRID_COLUMNS,
+  GRID_GAP,
+  GRID_ROW_HEIGHT,
+  canPlaceRect,
   clampColSpan,
+  clampGridX,
+  clampGridY,
   clampRowSpan,
+  computeMobileLayout,
+  getGridTotalRows,
 } from '@/lib/dashboard';
-
-function stepColSpan(current, delta) {
-  if (delta > 0) {
-    const next = COL_SPAN_STEPS.find((s) => s > current);
-    return next || 12;
-  }
-  const prev = [...COL_SPAN_STEPS].reverse().find((s) => s < current);
-  return prev || 2;
-}
 
 export default function DashboardClient({
   session,
@@ -44,16 +39,29 @@ export default function DashboardClient({
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [customizing, setCustomizing] = useState(false);
-  const [dragId, setDragId] = useState(null);
-  const [modalState, setModalState] = useState(null); // null | { mode: 'add' } | { mode: 'edit', card }
+  const [modalState, setModalState] = useState(null);
   const [undoCard, setUndoCard] = useState(null);
+  const [layoutError, setLayoutError] = useState('');
   const [rssRefreshing, setRssRefreshing] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(true);
 
-  // Interactive pointer drag-resize state: { cardId, startX, startY, origCol, origRow, liveCol, liveRow, colWidth, rowHeight }
+  // Interactive 2D pointer drag-to-move and drag-to-resize states
+  const [dragState, setDragState] = useState(null);
   const [resizeState, setResizeState] = useState(null);
+  const dragRef = useRef(null);
   const resizeRef = useRef(null);
   const gridRef = useRef(null);
   const undoTimerRef = useRef(null);
+  const scaleRef = useRef(1);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    setIsDesktop(mq.matches);
+    const handler = (e) => setIsDesktop(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
 
   const fetchData = useCallback(async () => {
     setRefreshing(true);
@@ -64,7 +72,7 @@ export default function DashboardClient({
         setData(json);
       }
     } catch {
-      // Ignore transient error
+      // Ignore transient network errors
     } finally {
       setRefreshing(false);
     }
@@ -75,14 +83,14 @@ export default function DashboardClient({
       if (
         document.visibilityState !== 'hidden' &&
         !modalState &&
-        !resizeRef.current &&
-        !dragId
+        !dragRef.current &&
+        !resizeRef.current
       ) {
         fetchData();
       }
     }, 15_000);
     return () => clearInterval(timer);
-  }, [fetchData, modalState, dragId]);
+  }, [fetchData, modalState]);
 
   useEffect(() => {
     return () => {
@@ -91,6 +99,8 @@ export default function DashboardClient({
   }, []);
 
   async function patchCard(cardId, patch) {
+    setLayoutError('');
+    const prevCards = data?.cards || [];
     setData((prev) => ({
       ...prev,
       cards: (prev.cards || []).map((c) =>
@@ -104,21 +114,26 @@ export default function DashboardClient({
       body: JSON.stringify(patch),
     });
 
-    if (res.ok) {
-      const json = await res.json().catch(() => ({}));
-      if (json.card) {
-        setData((prev) => ({
-          ...prev,
-          cards: (prev.cards || []).map((c) =>
-            c.id === cardId ? json.card : c
-          ),
-        }));
-      }
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setData((prev) => ({ ...prev, cards: prevCards }));
+      setLayoutError(json.error || 'Failed to update widget layout.');
+      return res;
+    }
+
+    if (json.card) {
+      setData((prev) => ({
+        ...prev,
+        cards: (prev.cards || []).map((c) =>
+          c.id === cardId ? json.card : c
+        ),
+      }));
     }
     return res;
   }
 
   async function handleSaveModal(payload) {
+    setLayoutError('');
     if (modalState?.mode === 'edit' && payload.id) {
       const res = await fetch(`/api/dashboard/cards/${payload.id}`, {
         method: 'PATCH',
@@ -128,6 +143,8 @@ export default function DashboardClient({
           config: payload.config,
           col_span: payload.col_span,
           row_span: payload.row_span,
+          grid_x: payload.grid_x,
+          grid_y: payload.grid_y,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -146,6 +163,7 @@ export default function DashboardClient({
   }
 
   async function handleDeleteCard(card) {
+    setLayoutError('');
     setData((prev) => ({
       ...prev,
       cards: (prev.cards || []).filter((c) => c.id !== card.id),
@@ -176,65 +194,127 @@ export default function DashboardClient({
         config: restored.config,
         col_span: restored.col_span,
         row_span: restored.row_span,
+        grid_x: restored.grid_x,
+        grid_y: restored.grid_y,
         collapsed: restored.collapsed,
       }),
     });
     await fetchData();
   }
 
-  async function persistOrder(nextCards) {
-    setData((prev) => ({ ...prev, cards: nextCards }));
-    try {
-      await fetch('/api/dashboard/cards/reorder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: nextCards.map((c) => c.id) }),
-      });
-    } catch {
-      // Ignore
-    }
-  }
-
-  function moveCard(index, delta) {
-    const list = [...(data.cards || [])];
-    const target = index + delta;
-    if (target < 0 || target >= list.length) return;
-    const [item] = list.splice(index, 1);
-    list.splice(target, 0, item);
-    persistOrder(list);
-  }
-
-  function handleDrop(targetId) {
-    if (!dragId || dragId === targetId) return;
-    const list = [...(data.cards || [])];
-    const fromIdx = list.findIndex((c) => c.id === dragId);
-    const toIdx = list.findIndex((c) => c.id === targetId);
-    if (fromIdx === -1 || toIdx === -1) return;
-    const [moved] = list.splice(fromIdx, 1);
-    list.splice(toIdx, 0, moved);
-    setDragId(null);
-    persistOrder(list);
-  }
-
-  // Interactive pointer drag-resize handle
-  function beginResize(e, card) {
+  // Free 2D Drag-to-Move on desktop 12-column grid (no auto-compaction, zero neighbor shifting)
+  function beginDrag(e, card) {
+    if (!isDesktop) return;
+    if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    setLayoutError('');
 
     const gridWidth = gridRef.current?.clientWidth || 1200;
-    const colWidth = Math.max(60, gridWidth / 12);
-    const rowHeight = 160;
+    const cellStepX = (gridWidth + GRID_GAP) / GRID_COLUMNS;
+    const cellStepY = GRID_ROW_HEIGHT + GRID_GAP;
+    const currentCards = data?.cards || [];
+    const scale = scaleRef.current || 1;
 
     const initial = {
       cardId: card.id,
       startX: e.clientX,
       startY: e.clientY,
-      origCol: card.col_span,
-      origRow: card.row_span,
-      liveCol: card.col_span,
-      liveRow: card.row_span,
-      colWidth,
-      rowHeight,
+      dxPx: 0,
+      dyPx: 0,
+      origX: card.grid_x,
+      origY: card.grid_y,
+      targetX: card.grid_x,
+      targetY: card.grid_y,
+      w: card.col_span,
+      h: card.row_span,
+      valid: true,
+    };
+
+    dragRef.current = initial;
+    setDragState(initial);
+
+    function onPointerMove(moveEvent) {
+      const curr = dragRef.current;
+      if (!curr) return;
+      const dxPx = (moveEvent.clientX - curr.startX) / scale;
+      const dyPx = (moveEvent.clientY - curr.startY) / scale;
+      const nextX = clampGridX(
+        curr.origX + Math.round(dxPx / cellStepX),
+        curr.w
+      );
+      const nextY = clampGridY(curr.origY + Math.round(dyPx / cellStepY));
+      const valid = canPlaceRect(
+        currentCards,
+        { x: nextX, y: nextY, w: curr.w, h: curr.h },
+        curr.cardId,
+        GRID_COLUMNS
+      );
+
+      const updated = {
+        ...curr,
+        dxPx,
+        dyPx,
+        targetX: nextX,
+        targetY: nextY,
+        valid,
+      };
+      dragRef.current = updated;
+      setDragState(updated);
+    }
+
+    async function onPointerUp() {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      const curr = dragRef.current;
+      dragRef.current = null;
+      setDragState(null);
+
+      if (!curr) return;
+      if (curr.targetX === curr.origX && curr.targetY === curr.origY) return;
+      if (!curr.valid) {
+        setLayoutError(
+          'Cannot place widget there because it overlaps another widget.'
+        );
+        return;
+      }
+
+      await patchCard(curr.cardId, {
+        grid_x: curr.targetX,
+        grid_y: curr.targetY,
+      });
+    }
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  }
+
+  // Free 2D Drag-to-Resize on desktop 12-column grid (any W×H such as 1×1, 1×2, 2×4, 2×5)
+  function beginResize(e, card) {
+    if (!isDesktop) return;
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setLayoutError('');
+
+    const gridWidth = gridRef.current?.clientWidth || 1200;
+    const cellStepX = (gridWidth + GRID_GAP) / GRID_COLUMNS;
+    const cellStepY = GRID_ROW_HEIGHT + GRID_GAP;
+    const currentCards = data?.cards || [];
+    const scale = scaleRef.current || 1;
+    const maxW = GRID_COLUMNS - card.grid_x;
+
+    const initial = {
+      cardId: card.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origW: card.col_span,
+      origH: card.row_span,
+      liveW: card.col_span,
+      liveH: card.row_span,
+      x: card.grid_x,
+      y: card.grid_y,
+      valid: true,
     };
 
     resizeRef.current = initial;
@@ -243,18 +323,29 @@ export default function DashboardClient({
     function onPointerMove(moveEvent) {
       const curr = resizeRef.current;
       if (!curr) return;
-      const dx = moveEvent.clientX - curr.startX;
-      const dy = moveEvent.clientY - curr.startY;
-      const nextCol = clampColSpan(
-        curr.origCol + Math.round(dx / curr.colWidth),
-        curr.origCol
+      const dxPx = (moveEvent.clientX - curr.startX) / scale;
+      const dyPx = (moveEvent.clientY - curr.startY) / scale;
+      const liveW = Math.max(
+        1,
+        Math.min(maxW, curr.origW + Math.round(dxPx / cellStepX))
       );
-      const nextRow = clampRowSpan(
-        curr.origRow + Math.round(dy / curr.rowHeight),
-        curr.origRow
+      const liveH = clampRowSpan(
+        curr.origH + Math.round(dyPx / cellStepY),
+        curr.origH
       );
-      if (nextCol !== curr.liveCol || nextRow !== curr.liveRow) {
-        const updated = { ...curr, liveCol: nextCol, liveRow: nextRow };
+      const valid = canPlaceRect(
+        currentCards,
+        { x: curr.x, y: curr.y, w: liveW, h: liveH },
+        curr.cardId,
+        GRID_COLUMNS
+      );
+
+      if (
+        liveW !== curr.liveW ||
+        liveH !== curr.liveH ||
+        valid !== curr.valid
+      ) {
+        const updated = { ...curr, liveW, liveH, valid };
         resizeRef.current = updated;
         setResizeState(updated);
       }
@@ -266,13 +357,21 @@ export default function DashboardClient({
       const curr = resizeRef.current;
       resizeRef.current = null;
       setResizeState(null);
-      if (curr && (curr.liveCol !== curr.origCol || curr.liveRow !== curr.origRow)) {
-        await patchCard(curr.cardId, {
-          col_span: curr.liveCol,
-          row_span: curr.liveRow,
-          ...(curr.liveRow !== curr.origRow ? { collapsed: false } : {}),
-        });
+
+      if (!curr) return;
+      if (curr.liveW === curr.origW && curr.liveH === curr.origH) return;
+      if (!curr.valid) {
+        setLayoutError(
+          'Cannot resize widget to that size because it overlaps a neighboring widget.'
+        );
+        return;
       }
+
+      await patchCard(curr.cardId, {
+        col_span: curr.liveW,
+        row_span: curr.liveH,
+        collapsed: false,
+      });
     }
 
     window.addEventListener('pointermove', onPointerMove);
@@ -348,7 +447,7 @@ export default function DashboardClient({
         );
         if (
           intg &&
-          (`${intg.title} ${intg.providerName}`.toLowerCase().includes(needle))
+          `${intg.title} ${intg.providerName}`.toLowerCase().includes(needle)
         ) {
           return true;
         }
@@ -357,14 +456,18 @@ export default function DashboardClient({
         const items = card.config?.items || [];
         if (
           items.some((i) =>
-            `${i.label || ''} ${i.metricKey || ''}`.toLowerCase().includes(needle)
+            `${i.label || ''} ${i.metricKey || ''}`
+              .toLowerCase()
+              .includes(needle)
           )
         ) {
           return true;
         }
       }
       if (card.card_type === 'portal_app') {
-        const app = apps.find((a) => Number(a.id) === Number(card.config?.appId));
+        const app = apps.find(
+          (a) => Number(a.id) === Number(card.config?.appId)
+        );
         if (app && app.name.toLowerCase().includes(needle)) return true;
       }
       if (card.card_type === 'portal_group') {
@@ -386,6 +489,36 @@ export default function DashboardClient({
     });
   }, [cards, query, availableIntegrations, apps, bookmarks, rssArticles]);
 
+  const totalRows = useMemo(
+    () =>
+      getGridTotalRows(
+        cards,
+        customizing || dragState || resizeState ? 4 : 1,
+        customizing ? 6 : 4
+      ),
+    [cards, customizing, dragState, resizeState]
+  );
+
+  const mobileItems = useMemo(
+    () => computeMobileLayout(filteredCards),
+    [filteredCards]
+  );
+
+  const showDesktopGrid = isDesktop && !query.trim();
+  const showBackdropCells =
+    showDesktopGrid && (customizing || Boolean(dragState) || Boolean(resizeState));
+
+  const backdropCells = useMemo(() => {
+    if (!showBackdropCells) return [];
+    const list = [];
+    for (let y = 0; y < totalRows; y += 1) {
+      for (let x = 0; x < GRID_COLUMNS; x += 1) {
+        list.push({ x, y });
+      }
+    }
+    return list;
+  }, [showBackdropCells, totalRows]);
+
   return (
     <WorkspaceShell
       session={session}
@@ -398,6 +531,7 @@ export default function DashboardClient({
     >
       {(prefs) => {
         const uiScale = Number(prefs?.ui_scale) || 1;
+        scaleRef.current = uiScale;
         const openInNewTab = prefs?.open_in_new_tab !== false;
 
         return (
@@ -407,11 +541,16 @@ export default function DashboardClient({
           >
             {/* Top Dashboard Action Bar */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-                <span>Dashboard · {filteredCards.length} cards</span>
-                {customizing && (
-                  <span className="rounded border border-amber-500/40 bg-amber-950/40 px-1.5 py-0.5 text-[10px] text-amber-300">
-                    Customize Mode
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                <span>Dashboard · {filteredCards.length} widgets</span>
+                {!isDesktop && (
+                  <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-zinc-400">
+                    Mobile layout · Desktop 12-col positions preserved
+                  </span>
+                )}
+                {customizing && isDesktop && (
+                  <span className="rounded border border-sky-500/40 bg-sky-950/40 px-2 py-0.5 text-[10px] normal-case tracking-normal text-sky-300">
+                    Edit Grid: Drag headers to move · Drag corners to resize · Click empty cells to place
                   </span>
                 )}
               </div>
@@ -426,18 +565,20 @@ export default function DashboardClient({
                   Add Widget
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCustomizing((prev) => !prev)}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                    customizing
-                      ? 'border-zinc-500 bg-zinc-800 text-zinc-100'
-                      : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
-                  }`}
-                >
-                  <SlidersIcon className="h-3.5 w-3.5" />
-                  {customizing ? 'Done' : 'Customize'}
-                </button>
+                {isDesktop && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomizing((prev) => !prev)}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                      customizing
+                        ? 'border-sky-500/60 bg-sky-950/50 text-sky-200'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
+                    }`}
+                  >
+                    <SlidersIcon className="h-3.5 w-3.5" />
+                    {customizing ? 'Done Editing' : 'Edit Grid'}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -460,6 +601,19 @@ export default function DashboardClient({
               </div>
             </div>
 
+            {layoutError && (
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-2.5 text-xs text-red-200">
+                <span>{layoutError}</span>
+                <button
+                  type="button"
+                  onClick={() => setLayoutError('')}
+                  className="cursor-pointer rounded border border-red-800/70 px-2 py-0.5 text-[11px] text-red-200 hover:bg-red-900/40"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
             {undoCard && (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-2.5 text-xs text-zinc-200">
                 <span>
@@ -475,7 +629,7 @@ export default function DashboardClient({
               </div>
             )}
 
-            {filteredCards.length === 0 ? (
+            {filteredCards.length === 0 && !customizing ? (
               <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/50 p-8 text-center">
                 <p className="text-sm font-medium text-zinc-200">
                   {query.trim()
@@ -483,7 +637,7 @@ export default function DashboardClient({
                     : 'Your personal admin dashboard is empty.'}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Add Portal icons, grouped apps, Bookmarks, RSS streams, Service Integrations, or custom cross-metric cards.
+                  Place widgets freely on the 12-column grid with custom sizes like 1×1, 1×2, 2×4, or 2×5.
                 </p>
                 {!query.trim() && (
                   <div className="mt-4">
@@ -498,142 +652,179 @@ export default function DashboardClient({
                   </div>
                 )}
               </div>
-            ) : (
+            ) : showDesktopGrid ? (
+              /* DESKTOP: Strict 2D 12-Column Explicit-Coordinate Grid (Zero neighbor resizing, zero auto-compaction) */
               <div
                 ref={gridRef}
-                className="grid grid-flow-row-dense grid-cols-1 gap-3 md:grid-cols-6 xl:grid-cols-12"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
+                  gridTemplateRows: `repeat(${totalRows}, ${GRID_ROW_HEIGHT}px)`,
+                  gap: `${GRID_GAP}px`,
+                }}
+                className="relative select-none"
               >
-                {filteredCards.map((card, idx) => {
+                {/* Optional Grid Cell Guides + Click-to-Place Empty Slot */}
+                {showBackdropCells &&
+                  backdropCells.map((cell) => {
+                    const occupied = !canPlaceRect(
+                      cards,
+                      { x: cell.x, y: cell.y, w: 1, h: 1 },
+                      dragState?.cardId ?? resizeState?.cardId ?? null,
+                      GRID_COLUMNS
+                    );
+                    return (
+                      <div
+                        key={`cell-${cell.x}-${cell.y}`}
+                        style={{
+                          gridColumn: `${cell.x + 1} / span 1`,
+                          gridRow: `${cell.y + 1} / span 1`,
+                        }}
+                        onClick={() => {
+                          if (!occupied && customizing && !dragState && !resizeState) {
+                            setModalState({
+                              mode: 'add',
+                              initialSlot: { grid_x: cell.x, grid_y: cell.y },
+                            });
+                          }
+                        }}
+                        title={
+                          !occupied && customizing
+                            ? `Click to add widget at Col ${cell.x + 1}, Row ${cell.y + 1}`
+                            : undefined
+                        }
+                        className={`z-0 flex items-center justify-center rounded-xl border border-dashed transition ${
+                          occupied
+                            ? 'pointer-events-none border-zinc-800/30 bg-transparent'
+                            : customizing
+                              ? 'cursor-pointer border-zinc-800/80 bg-zinc-950/35 text-zinc-700 hover:border-sky-500/50 hover:bg-sky-950/20 hover:text-sky-400'
+                              : 'pointer-events-none border-zinc-800/50 bg-zinc-950/20'
+                        }`}
+                      >
+                        {!occupied && customizing && (
+                          <PlusIcon className="h-3.5 w-3.5 opacity-40" />
+                        )}
+                      </div>
+                    );
+                  })}
+
+                {/* Live Drop Ghost during Drag */}
+                {dragState && (
+                  <div
+                    style={{
+                      gridColumn: `${dragState.targetX + 1} / span ${dragState.w}`,
+                      gridRow: `${dragState.targetY + 1} / span ${dragState.h}`,
+                    }}
+                    className={`pointer-events-none z-20 flex items-center justify-center rounded-xl border-2 border-dashed font-mono text-xs font-semibold ${
+                      dragState.valid
+                        ? 'border-emerald-400/80 bg-emerald-500/10 text-emerald-200'
+                        : 'border-red-400/80 bg-red-500/15 text-red-200'
+                    }`}
+                  >
+                    {dragState.valid
+                      ? `${dragState.w}×${dragState.h} @ (${dragState.targetX + 1},${dragState.targetY + 1})`
+                      : 'Space occupied'}
+                  </div>
+                )}
+
+                {/* Live Resize Ghost during Corner Resize */}
+                {resizeState && (
+                  <div
+                    style={{
+                      gridColumn: `${resizeState.x + 1} / span ${resizeState.liveW}`,
+                      gridRow: `${resizeState.y + 1} / span ${resizeState.liveH}`,
+                    }}
+                    className={`pointer-events-none z-30 flex items-end justify-end rounded-xl border-2 border-dashed p-2 font-mono text-xs font-semibold ${
+                      resizeState.valid
+                        ? 'border-sky-400/85 bg-sky-500/10 text-sky-200'
+                        : 'border-red-400/85 bg-red-500/15 text-red-200'
+                    }`}
+                  >
+                    {resizeState.liveW}×{resizeState.liveH}
+                    {!resizeState.valid ? ' · Blocked' : ''}
+                  </div>
+                )}
+
+                {/* Explicit 2D Positioned Widget Cards */}
+                {cards.map((card) => {
+                  const isDraggingThis = dragState?.cardId === card.id;
                   const isResizingThis = resizeState?.cardId === card.id;
-                  const effectiveCol = isResizingThis
-                    ? resizeState.liveCol
-                    : card.col_span;
-                  const effectiveRow = card.collapsed
-                    ? 1
-                    : isResizingThis
-                      ? resizeState.liveRow
-                      : card.row_span;
-
-                  const colClass =
-                    COL_SPAN_CLASSES[effectiveCol] || COL_SPAN_CLASSES[4];
-                  const rowClass = card.collapsed
-                    ? 'row-span-1 self-start'
-                    : ROW_SPAN_CLASSES[effectiveRow] || ROW_SPAN_CLASSES[1];
-
-                  const minHeightStyle =
-                    !card.collapsed && effectiveRow > 1
-                      ? { minHeight: `${effectiveRow * 165}px` }
-                      : undefined;
+                  const isNarrow = card.col_span <= 1;
+                  const effectiveRows = card.collapsed ? 1 : card.row_span;
 
                   return (
                     <section
                       key={card.id}
-                      draggable={customizing}
-                      onDragStart={() => setDragId(card.id)}
-                      onDragOver={(e) => {
-                        if (customizing) e.preventDefault();
+                      style={{
+                        gridColumn: `${card.grid_x + 1} / span ${card.col_span}`,
+                        gridRow: `${card.grid_y + 1} / span ${effectiveRows}`,
+                        transform: isDraggingThis
+                          ? `translate3d(${dragState.dxPx}px, ${dragState.dyPx}px, 0)`
+                          : undefined,
                       }}
-                      onDrop={() => {
-                        if (customizing) handleDrop(card.id);
-                      }}
-                      style={minHeightStyle}
-                      className={`lp-panel group/card relative flex flex-col rounded-xl border bg-zinc-900/80 p-3 transition ${colClass} ${rowClass} ${
-                        customizing
-                          ? 'cursor-grab border-dashed border-zinc-600 hover:border-zinc-400'
+                      className={`lp-panel group/card relative flex flex-col overflow-hidden rounded-xl border bg-zinc-900/85 transition-colors ${
+                        card.collapsed ? 'self-start' : 'h-full'
+                      } ${isNarrow ? 'p-2' : 'p-3'} ${
+                        isDraggingThis
+                          ? 'z-40 scale-[1.01] border-sky-400/80 shadow-2xl shadow-black/70'
                           : isResizingThis
-                            ? 'border-sky-500/70 ring-1 ring-sky-500/40'
-                            : 'border-zinc-800/80'
+                            ? 'z-10 border-sky-500/60 opacity-75'
+                            : customizing
+                              ? 'z-10 border-zinc-700/90 hover:border-zinc-500'
+                              : 'z-10 border-zinc-800/80'
                       }`}
                     >
-                      {/* Card Header */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <h2 className="truncate text-xs font-semibold text-zinc-100">
+                      {/* Card Header (Drag handle area) */}
+                      <div
+                        onPointerDown={(e) => {
+                          if (!customizing) return;
+                          if (e.target.closest('button, a, input, select')) return;
+                          beginDrag(e, card);
+                        }}
+                        className={`flex items-center justify-between gap-1.5 ${
+                          customizing ? 'cursor-grab active:cursor-grabbing' : ''
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onPointerDown={(e) => beginDrag(e, card)}
+                            title="Drag to move widget anywhere on grid"
+                            aria-label={`Move ${card.title}`}
+                            className={`shrink-0 cursor-grab rounded p-0.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200 active:cursor-grabbing ${
+                              customizing
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover/card:opacity-100'
+                            }`}
+                          >
+                            <GripIcon className="h-3 w-3" />
+                          </button>
+
+                          <h2
+                            className={`truncate font-semibold text-zinc-100 ${
+                              isNarrow ? 'text-[11px]' : 'text-xs'
+                            }`}
+                          >
                             {card.title ||
                               CARD_TYPE_META[card.card_type]?.defaultTitle ||
                               'Widget'}
                           </h2>
-                          {isResizingThis && (
-                            <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
-                              {effectiveCol}×{effectiveRow}
+
+                          {customizing && !isNarrow && (
+                            <span className="shrink-0 rounded border border-zinc-800 bg-zinc-950 px-1 py-0.5 font-mono text-[9px] text-zinc-500">
+                              {card.col_span}×{card.row_span}
                             </span>
                           )}
                         </div>
 
                         {/* Header Action Buttons */}
-                        <div className="flex shrink-0 items-center gap-1">
-                          {customizing && (
-                            <div className="mr-1 hidden items-center gap-0.5 sm:flex">
-                              <button
-                                type="button"
-                                onClick={() => moveCard(idx, -1)}
-                                disabled={idx === 0}
-                                title="Move left"
-                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 p-1 text-zinc-400 hover:text-zinc-100 disabled:opacity-30"
-                              >
-                                <ArrowLeftIcon className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moveCard(idx, 1)}
-                                disabled={idx === filteredCards.length - 1}
-                                title="Move right"
-                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 p-1 text-zinc-400 hover:text-zinc-100 disabled:opacity-30"
-                              >
-                                <ArrowRightIcon className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  patchCard(card.id, {
-                                    col_span: stepColSpan(card.col_span, -1),
-                                  })
-                                }
-                                title="Narrower"
-                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
-                              >
-                                W−
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  patchCard(card.id, {
-                                    col_span: stepColSpan(card.col_span, 1),
-                                  })
-                                }
-                                title="Wider"
-                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
-                              >
-                                W+
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  patchCard(card.id, {
-                                    row_span: Math.max(1, card.row_span - 1),
-                                  })
-                                }
-                                title="Shorter"
-                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
-                              >
-                                H−
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  patchCard(card.id, {
-                                    row_span: Math.min(4, card.row_span + 1),
-                                    collapsed: false,
-                                  })
-                                }
-                                title="Taller"
-                                className="cursor-pointer rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-100"
-                              >
-                                H+
-                              </button>
-                            </div>
-                          )}
-
+                        <div
+                          className={`flex shrink-0 items-center gap-0.5 ${
+                            isNarrow
+                              ? 'absolute right-1.5 top-1.5 z-20 rounded-lg border border-zinc-800/90 bg-zinc-950/90 px-0.5 py-0.5 opacity-0 shadow-lg backdrop-blur-xs transition group-hover/card:opacity-100'
+                              : ''
+                          }`}
+                        >
                           <button
                             type="button"
                             onClick={() =>
@@ -641,7 +832,11 @@ export default function DashboardClient({
                             }
                             title="Edit widget"
                             aria-label={`Edit ${card.title}`}
-                            className="cursor-pointer rounded-md p-1 text-zinc-500 opacity-80 transition hover:bg-zinc-800 hover:text-zinc-100 sm:opacity-0 sm:group-hover/card:opacity-100"
+                            className={`cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 ${
+                              customizing || isNarrow
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover/card:opacity-100'
+                            }`}
                           >
                             <PencilIcon className="h-3 w-3" />
                           </button>
@@ -673,16 +868,20 @@ export default function DashboardClient({
                             onClick={() => handleDeleteCard(card)}
                             title="Remove widget from dashboard"
                             aria-label={`Remove ${card.title}`}
-                            className="cursor-pointer rounded-md p-1 text-zinc-500 opacity-80 transition hover:bg-red-950/60 hover:text-red-300 sm:opacity-0 sm:group-hover/card:opacity-100"
+                            className={`cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-red-950/60 hover:text-red-300 ${
+                              customizing || isNarrow
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover/card:opacity-100'
+                            }`}
                           >
                             <CloseIcon className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
 
-                      {/* Card Body */}
+                      {/* Strictly Bounded Card Body (Never stretches row or neighboring cards) */}
                       {!card.collapsed && (
-                        <div className="mt-2.5 flex-1 overflow-y-auto">
+                        <div className="mt-2 min-h-0 flex-1 select-text overflow-y-auto pr-0.5">
                           <DashboardCardBody
                             card={card}
                             data={data}
@@ -694,14 +893,18 @@ export default function DashboardClient({
                         </div>
                       )}
 
-                      {/* Interactive Bottom-Right Resize Handle */}
+                      {/* Corner Drag-to-Resize Handle */}
                       {!card.collapsed && (
                         <div
                           role="separator"
                           aria-label="Drag to resize widget"
-                          title="Drag to resize width & height"
+                          title={`Drag to resize (${card.col_span}×${card.row_span})`}
                           onPointerDown={(e) => beginResize(e, card)}
-                          className="absolute bottom-1 right-1 flex h-4 w-4 cursor-nwse-resize items-end justify-end rounded p-0.5 text-zinc-600 opacity-60 transition hover:text-zinc-300 group-hover/card:opacity-100"
+                          className={`absolute bottom-1 right-1 z-20 flex h-4 w-4 cursor-nwse-resize items-end justify-end rounded p-0.5 text-zinc-500 transition hover:text-zinc-200 ${
+                            customizing
+                              ? 'opacity-100'
+                              : 'opacity-0 group-hover/card:opacity-100'
+                          }`}
                         >
                           <svg
                             viewBox="0 0 12 12"
@@ -718,12 +921,78 @@ export default function DashboardClient({
                   );
                 })}
               </div>
+            ) : (
+              /* MOBILE / TABLET / SEARCH FILTERED VIEW: Smart non-destructive 2-col responsive conversion */
+              <div className="grid grid-cols-2 gap-3">
+                {mobileItems.map(({ card, spanClass, maxBodyHeightClass }) => (
+                  <section
+                    key={card.id}
+                    className={`lp-panel flex flex-col rounded-xl border border-zinc-800/80 bg-zinc-900/85 p-3 ${spanClass}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="truncate text-xs font-semibold text-zinc-100">
+                        {card.title ||
+                          CARD_TYPE_META[card.card_type]?.defaultTitle ||
+                          'Widget'}
+                      </h2>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setModalState({ mode: 'edit', card })}
+                          title="Edit widget"
+                          className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                        >
+                          <PencilIcon className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchCard(card.id, { collapsed: !card.collapsed })
+                          }
+                          title={card.collapsed ? 'Open' : 'Minimize'}
+                          className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                        >
+                          {card.collapsed ? (
+                            <ChevronDownIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronUpIcon className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCard(card)}
+                          title="Remove widget"
+                          className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-red-950/60 hover:text-red-300"
+                        >
+                          <CloseIcon className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {!card.collapsed && (
+                      <div
+                        className={`mt-2.5 overflow-y-auto ${maxBodyHeightClass}`}
+                      >
+                        <DashboardCardBody
+                          card={card}
+                          data={data}
+                          openInNewTab={openInNewTab}
+                          onToggleRssSave={handleToggleRssSave}
+                          onRefreshRss={handleRefreshRss}
+                          rssRefreshing={rssRefreshing}
+                        />
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
             )}
 
             {modalState && (
               <WidgetModal
                 mode={modalState.mode}
                 initialCard={modalState.card || null}
+                initialSlot={modalState.initialSlot || null}
                 data={data}
                 onClose={() => setModalState(null)}
                 onSave={handleSaveModal}

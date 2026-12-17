@@ -12,10 +12,15 @@ import {
 import {
   BUILTIN_METRIC_SOURCES,
   CARD_TYPE_META,
-  COL_SPAN_STEPS,
+  GRID_COLUMNS,
+  MAX_ROW_SPAN,
   METRIC_ACCENTS,
-  ROW_SPAN_STEPS,
+  SIZE_PRESETS,
   VALID_CARD_TYPES,
+  clampColSpan,
+  clampGridX,
+  clampGridY,
+  clampRowSpan,
 } from '@/lib/dashboard';
 
 function makeDefaultConfig(cardType, data) {
@@ -103,6 +108,7 @@ function makeDefaultConfig(cardType, data) {
 export default function WidgetModal({
   mode = 'add', // 'add' | 'edit'
   initialCard = null,
+  initialSlot = null,
   data,
   onClose,
   onSave,
@@ -119,7 +125,21 @@ export default function WidgetModal({
   );
   const [title, setTitle] = useState(initialCard?.title || '');
   const [colSpan, setColSpan] = useState(initialCard?.col_span || 4);
-  const [rowSpan, setRowSpan] = useState(initialCard?.row_span || 1);
+  const [rowSpan, setRowSpan] = useState(initialCard?.row_span || 2);
+  const [gridX, setGridX] = useState(
+    initialCard?.grid_x !== undefined
+      ? initialCard.grid_x
+      : initialSlot?.grid_x !== undefined
+        ? initialSlot.grid_x
+        : null
+  );
+  const [gridY, setGridY] = useState(
+    initialCard?.grid_y !== undefined
+      ? initialCard.grid_y
+      : initialSlot?.grid_y !== undefined
+        ? initialSlot.grid_y
+        : null
+  );
   const [config, setConfig] = useState(
     initialCard?.config || makeDefaultConfig(cardType, data)
   );
@@ -139,7 +159,7 @@ export default function WidgetModal({
     setCardType(nextType);
     setTitle(overrides.title || meta.defaultTitle || 'Widget');
     setColSpan(meta.defaultColSpan || 4);
-    setRowSpan(meta.defaultRowSpan || 1);
+    setRowSpan(meta.defaultRowSpan || 2);
     setConfig({ ...baseConfig, ...(overrides.config || {}) });
     setError('');
     setStep('configure');
@@ -197,14 +217,21 @@ export default function WidgetModal({
     setSaving(true);
     setError('');
     try {
-      await onSave({
+      const nextW = clampColSpan(colSpan, 4);
+      const nextH = clampRowSpan(rowSpan, 2);
+      const payload = {
         id: initialCard?.id || null,
         card_type: cardType,
         title: title.trim() || CARD_TYPE_META[cardType]?.defaultTitle || 'Widget',
-        col_span: colSpan,
-        row_span: rowSpan,
+        col_span: nextW,
+        row_span: nextH,
         config,
-      });
+      };
+      if (gridX !== null && gridY !== null) {
+        payload.grid_x = clampGridX(gridX, nextW);
+        payload.grid_y = clampGridY(gridY);
+      }
+      await onSave(payload);
     } catch (err) {
       setError(err?.message || 'Failed to save widget.');
       setSaving(false);
@@ -1273,50 +1300,114 @@ export default function WidgetModal({
                 </div>
               )}
 
-              {/* Card Dimensions */}
-              <div className="grid grid-cols-1 gap-4 border-t border-zinc-800 pt-4 sm:grid-cols-2">
+              {/* Card Grid Size & Position */}
+              <div className="space-y-4 border-t border-zinc-800 pt-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-300">
-                    Width (12-column grid)
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-medium text-zinc-300">
+                      Grid Size (Width × Height on 12-column grid)
+                    </label>
+                    <span className="font-mono text-[11px] text-zinc-400">
+                      {clampColSpan(colSpan)}×{clampRowSpan(rowSpan)}
+                    </span>
+                  </div>
+
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {COL_SPAN_STEPS.map((span) => (
-                      <button
-                        key={span}
-                        type="button"
-                        onClick={() => setColSpan(span)}
-                        className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
-                          colSpan === span
-                            ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                            : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700'
-                        }`}
-                      >
-                        {span}
-                      </button>
-                    ))}
+                    {SIZE_PRESETS.map((preset) => {
+                      const active =
+                        Number(colSpan) === preset.w &&
+                        Number(rowSpan) === preset.h;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setColSpan(preset.w);
+                            setRowSpan(preset.h);
+                          }}
+                          className={`cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
+                            active
+                              ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
+                              : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-300">
-                    Height (Row span)
-                  </label>
-                  <div className="mt-2 flex gap-1.5">
-                    {ROW_SPAN_STEPS.map((span) => (
-                      <button
-                        key={span}
-                        type="button"
-                        onClick={() => setRowSpan(span)}
-                        className={`flex-1 cursor-pointer rounded-lg border py-1 font-mono text-xs transition ${
-                          rowSpan === span
-                            ? 'border-zinc-400 bg-zinc-800 text-zinc-100'
-                            : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700'
-                        }`}
-                      >
-                        {span}×
-                      </button>
-                    ))}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-400">
+                      Width (1–{GRID_COLUMNS} cols)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={GRID_COLUMNS}
+                      value={colSpan}
+                      onChange={(e) =>
+                        setColSpan(clampColSpan(e.target.value, 1))
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-100"
+                    />
                   </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-400">
+                      Height (1–{MAX_ROW_SPAN} rows)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={MAX_ROW_SPAN}
+                      value={rowSpan}
+                      onChange={(e) =>
+                        setRowSpan(clampRowSpan(e.target.value, 1))
+                      }
+                      className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-100"
+                    />
+                  </div>
+
+                  {(mode === 'edit' || (gridX !== null && gridY !== null)) && (
+                    <>
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-400">
+                          Column (1–{Math.max(1, GRID_COLUMNS - clampColSpan(colSpan) + 1)})
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={Math.max(1, GRID_COLUMNS - clampColSpan(colSpan) + 1)}
+                          value={(gridX ?? 0) + 1}
+                          onChange={(e) =>
+                            setGridX(
+                              clampGridX(Number(e.target.value) - 1, colSpan)
+                            )
+                          }
+                          className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-100"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-400">
+                          Row (1+)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={200}
+                          value={(gridY ?? 0) + 1}
+                          onChange={(e) =>
+                            setGridY(clampGridY(Number(e.target.value) - 1))
+                          }
+                          className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-100"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

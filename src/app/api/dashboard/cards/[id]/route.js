@@ -57,6 +57,12 @@ export async function PATCH(request, { params }) {
   if (body?.row_span !== undefined) {
     patch.row_span = body.row_span;
   }
+  if (body?.grid_x !== undefined) {
+    patch.grid_x = body.grid_x;
+  }
+  if (body?.grid_y !== undefined) {
+    patch.grid_y = body.grid_y;
+  }
   if (body?.collapsed !== undefined) {
     patch.collapsed = Boolean(body.collapsed);
   }
@@ -64,15 +70,23 @@ export async function PATCH(request, { params }) {
     patch.sort_order = body.sort_order;
   }
 
-  const updated = updateAdminDashboardCard(existing.id, session.sub, patch);
-  if (!updated) {
+  try {
+    const updated = updateAdminDashboardCard(existing.id, session.sub, patch);
+    if (!updated) {
+      return NextResponse.json(
+        { error: 'Card not found' },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    return NextResponse.json({ ok: true, card: updated }, { headers: NO_STORE_HEADERS });
+  } catch (err) {
+    const status = err?.code === 'GRID_COLLISION' ? 409 : 400;
     return NextResponse.json(
-      { error: 'Card not found' },
-      { status: 404, headers: NO_STORE_HEADERS }
+      { error: err?.message || 'Failed to update card.' },
+      { status, headers: NO_STORE_HEADERS }
     );
   }
-
-  return NextResponse.json({ ok: true, card: updated }, { headers: NO_STORE_HEADERS });
 }
 
 export async function DELETE(_request, { params }) {

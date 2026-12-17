@@ -9,9 +9,14 @@ import {
   verifySecretOneWay,
 } from '@/lib/crypto';
 import {
+  GRID_COLUMNS,
   VALID_CARD_TYPE_SET,
+  canPlaceRect,
   clampColSpan,
+  clampGridX,
+  clampGridY,
   clampRowSpan,
+  findFirstFreeSlot,
 } from '@/lib/dashboard';
 import { VALID_CARD_SIZES, VALID_GRID_MARGINS } from '@/lib/layout';
 import { VALID_THEME_IDS } from '@/lib/themes';
@@ -251,13 +256,15 @@ export function getDb() {
       title TEXT NOT NULL DEFAULT '',
       config_json TEXT NOT NULL DEFAULT '{}',
       col_span INTEGER NOT NULL DEFAULT 4,
-      row_span INTEGER NOT NULL DEFAULT 1,
+      row_span INTEGER NOT NULL DEFAULT 2,
+      grid_x INTEGER NOT NULL DEFAULT -1,
+      grid_y INTEGER NOT NULL DEFAULT -1,
       collapsed INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT,
       updated_at TEXT
     );
-    CREATE INDEX IF NOT EXISTS idx_admin_dashboard_cards_user ON admin_dashboard_cards(user_sub, sort_order ASC, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_admin_dashboard_cards_user ON admin_dashboard_cards(user_sub, grid_y ASC, grid_x ASC, id ASC);
   `);
 
   // Idempotent migration for Stage 1 databases missing users.preferences_json
@@ -275,6 +282,55 @@ export function getDb() {
     db.exec(
       'ALTER TABLE apps ADD COLUMN health_check_enabled INTEGER NOT NULL DEFAULT 1;'
     );
+  }
+
+  // Idempotent migration for admin_dashboard_cards explicit 2D coordinates (`grid_x`, `grid_y`)
+  const dashCardCols = db.prepare('PRAGMA table_info(admin_dashboard_cards)').all();
+  if (!dashCardCols.some((c) => c.name === 'grid_x')) {
+    db.exec('ALTER TABLE admin_dashboard_cards ADD COLUMN grid_x INTEGER NOT NULL DEFAULT -1;');
+  }
+  if (!dashCardCols.some((c) => c.name === 'grid_y')) {
+    db.exec('ALTER TABLE admin_dashboard_cards ADD COLUMN grid_y INTEGER NOT NULL DEFAULT -1;');
+  }
+  const unplacedCards = db
+    .prepare(
+      'SELECT * FROM admin_dashboard_cards WHERE grid_x < 0 OR grid_y < 0 ORDER BY user_sub ASC, sort_order ASC, id ASC'
+    )
+    .all();
+  if (unplacedCards.length > 0) {
+    const migrateCoordsTx = db.transaction(() => {
+      const updateCoordStmt = db.prepare(
+        'UPDATE admin_dashboard_cards SET grid_x = ?, grid_y = ?, row_span = ? WHERE id = ?'
+      );
+      const placedByUser = new Map();
+      const existingPlaced = db
+        .prepare('SELECT * FROM admin_dashboard_cards WHERE grid_x >= 0 AND grid_y >= 0')
+        .all();
+      for (const row of existingPlaced) {
+        if (!placedByUser.has(row.user_sub)) placedByUser.set(row.user_sub, []);
+        placedByUser.get(row.user_sub).push(row);
+      }
+
+      for (const row of unplacedCards) {
+        if (!placedByUser.has(row.user_sub)) placedByUser.set(row.user_sub, []);
+        const userPlaced = placedByUser.get(row.user_sub);
+        const w = clampColSpan(row.col_span, 4);
+        const h =
+          row.row_span < 2 && row.card_type !== 'portal_app'
+            ? 2
+            : clampRowSpan(row.row_span, 2);
+        const slot = findFirstFreeSlot(userPlaced, w, h, GRID_COLUMNS);
+        updateCoordStmt.run(slot.x, slot.y, h, row.id);
+        userPlaced.push({
+          ...row,
+          col_span: w,
+          row_span: h,
+          grid_x: slot.x,
+          grid_y: slot.y,
+        });
+      }
+    });
+    migrateCoordsTx();
   }
 
   // Seed built-in dashboard widgets once if absent
@@ -1347,14 +1403,17 @@ export function reorderDashboardWidgets(orderedIds = []) {
 
 function formatAdminDashboardCardRow(row) {
   if (!row) return null;
+  const colSpan = clampColSpan(row.col_span, 4);
   return {
     id: row.id,
     user_sub: row.user_sub,
     card_type: row.card_type,
     title: row.title || '',
     config: safeJsonParse(row.config_json, {}),
-    col_span: clampColSpan(row.col_span, 4),
-    row_span: clampRowSpan(row.row_span, 1),
+    col_span: colSpan,
+    row_span: clampRowSpan(row.row_span, 2),
+    grid_x: Number(row.grid_x) >= 0 ? clampGridX(row.grid_x, colSpan) : 0,
+    grid_y: Number(row.grid_y) >= 0 ? clampGridY(row.grid_y) : 0,
     collapsed: row.collapsed === 1 || row.collapsed === true,
     sort_order: Number.isFinite(Number(row.sort_order))
       ? Number(row.sort_order)
@@ -1386,8 +1445,8 @@ export function ensureAdminDashboardInitialized(userSub) {
     const insertCard = db.prepare(
       `INSERT INTO admin_dashboard_cards (
         user_sub, card_type, title, config_json, col_span, row_span,
-        collapsed, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        grid_x, grid_y, collapsed, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
     // Seed only clean starter cards (never force service integrations onto all admins)
@@ -1403,7 +1462,9 @@ export function ensureAdminDashboardInitialized(userSub) {
         showGpu: true,
       }),
       6,
-      1,
+      2,
+      0,
+      0,
       0,
       0,
       now,
@@ -1416,7 +1477,9 @@ export function ensureAdminDashboardInitialized(userSub) {
       'Service Health',
       JSON.stringify({ showOfflineList: true, section: 'all' }),
       6,
-      1,
+      2,
+      6,
+      0,
       0,
       1,
       now,
@@ -1432,7 +1495,7 @@ export function listAdminDashboardCards(userSub) {
   const db = getDb();
   return db
     .prepare(
-      'SELECT * FROM admin_dashboard_cards WHERE user_sub = ? ORDER BY sort_order ASC, id ASC'
+      'SELECT * FROM admin_dashboard_cards WHERE user_sub = ? ORDER BY grid_y ASC, grid_x ASC, id ASC'
     )
     .all(String(userSub))
     .map(formatAdminDashboardCardRow);
@@ -1455,6 +1518,7 @@ export function createAdminDashboardCard(userSub, input = {}) {
   }
 
   ensureAdminDashboardInitialized(userSub);
+  const existingCards = listAdminDashboardCards(userSub);
   const db = getDb();
   const maxRow = db
     .prepare(
@@ -1467,7 +1531,24 @@ export function createAdminDashboardCard(userSub, input = {}) {
       : (maxRow?.max_order ?? -1) + 1;
 
   const colSpan = clampColSpan(input.col_span, 4);
-  const rowSpan = clampRowSpan(input.row_span, 1);
+  const rowSpan = clampRowSpan(input.row_span, 2);
+  const preferredX =
+    input.grid_x !== undefined && input.grid_x !== null && Number.isFinite(Number(input.grid_x))
+      ? Number(input.grid_x)
+      : null;
+  const preferredY =
+    input.grid_y !== undefined && input.grid_y !== null && Number.isFinite(Number(input.grid_y))
+      ? Number(input.grid_y)
+      : null;
+  const slot = findFirstFreeSlot(
+    existingCards,
+    colSpan,
+    rowSpan,
+    GRID_COLUMNS,
+    preferredX,
+    preferredY
+  );
+
   const collapsed = input.collapsed ? 1 : 0;
   const title =
     typeof input.title === 'string' ? input.title.trim().slice(0, 80) : '';
@@ -1481,8 +1562,8 @@ export function createAdminDashboardCard(userSub, input = {}) {
     .prepare(
       `INSERT INTO admin_dashboard_cards (
         user_sub, card_type, title, config_json, col_span, row_span,
-        collapsed, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        grid_x, grid_y, collapsed, sort_order, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       String(userSub),
@@ -1491,6 +1572,8 @@ export function createAdminDashboardCard(userSub, input = {}) {
       JSON.stringify(config),
       colSpan,
       rowSpan,
+      slot.x,
+      slot.y,
       collapsed,
       sortOrder,
       now,
@@ -1504,6 +1587,44 @@ export function updateAdminDashboardCard(id, userSub, patch = {}) {
   const existing = getAdminDashboardCardById(id, userSub);
   if (!existing) return null;
 
+  const nextColSpan =
+    patch.col_span !== undefined
+      ? clampColSpan(patch.col_span, existing.col_span)
+      : existing.col_span;
+  const nextRowSpan =
+    patch.row_span !== undefined
+      ? clampRowSpan(patch.row_span, existing.row_span)
+      : existing.row_span;
+  const nextGridX =
+    patch.grid_x !== undefined
+      ? clampGridX(patch.grid_x, nextColSpan)
+      : clampGridX(existing.grid_x, nextColSpan);
+  const nextGridY =
+    patch.grid_y !== undefined
+      ? clampGridY(patch.grid_y)
+      : existing.grid_y;
+
+  const geometryChanged =
+    nextColSpan !== existing.col_span ||
+    nextRowSpan !== existing.row_span ||
+    nextGridX !== existing.grid_x ||
+    nextGridY !== existing.grid_y;
+
+  if (geometryChanged) {
+    const allCards = listAdminDashboardCards(userSub);
+    const fits = canPlaceRect(
+      allCards,
+      { x: nextGridX, y: nextGridY, w: nextColSpan, h: nextRowSpan },
+      existing.id,
+      GRID_COLUMNS
+    );
+    if (!fits) {
+      const err = new Error('That grid position or size overlaps another widget.');
+      err.code = 'GRID_COLLISION';
+      throw err;
+    }
+  }
+
   const next = {
     title:
       patch.title !== undefined
@@ -1516,14 +1637,10 @@ export function updateAdminDashboardCard(id, userSub, patch = {}) {
       !Array.isArray(patch.config)
         ? patch.config
         : existing.config,
-    col_span:
-      patch.col_span !== undefined
-        ? clampColSpan(patch.col_span, existing.col_span)
-        : existing.col_span,
-    row_span:
-      patch.row_span !== undefined
-        ? clampRowSpan(patch.row_span, existing.row_span)
-        : existing.row_span,
+    col_span: nextColSpan,
+    row_span: nextRowSpan,
+    grid_x: nextGridX,
+    grid_y: nextGridY,
     collapsed:
       patch.collapsed !== undefined
         ? Boolean(patch.collapsed)
@@ -1539,13 +1656,15 @@ export function updateAdminDashboardCard(id, userSub, patch = {}) {
   db.prepare(
     `UPDATE admin_dashboard_cards SET
       title = ?, config_json = ?, col_span = ?, row_span = ?,
-      collapsed = ?, sort_order = ?, updated_at = ?
+      grid_x = ?, grid_y = ?, collapsed = ?, sort_order = ?, updated_at = ?
      WHERE id = ? AND user_sub = ?`
   ).run(
     next.title,
     JSON.stringify(next.config),
     next.col_span,
     next.row_span,
+    next.grid_x,
+    next.grid_y,
     next.collapsed ? 1 : 0,
     next.sort_order,
     now,

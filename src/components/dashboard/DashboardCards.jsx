@@ -73,6 +73,7 @@ function HealthDot({ entry }) {
 
 const PORTAL_GROUP_COL_CLASSES = {
   auto: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4',
+  1: 'grid-cols-1',
   2: 'grid-cols-2',
   3: 'grid-cols-2 sm:grid-cols-3',
   4: 'grid-cols-2 sm:grid-cols-4',
@@ -80,7 +81,6 @@ const PORTAL_GROUP_COL_CLASSES = {
 };
 
 const CUSTOM_METRIC_COL_CLASSES = {
-  auto: 'grid-cols-2 sm:grid-cols-3',
   1: 'grid-cols-1',
   2: 'grid-cols-2',
   3: 'grid-cols-2 sm:grid-cols-3',
@@ -155,8 +155,12 @@ export function TelemetryCardBody({ card, telemetry }) {
         </p>
       ) : (
         <div
-          className={`grid grid-cols-2 gap-2 ${
-            card.col_span >= 6 ? 'sm:grid-cols-4' : ''
+          className={`grid gap-2 ${
+            card.col_span <= 2
+              ? 'grid-cols-1'
+              : card.col_span >= 6
+                ? 'grid-cols-2 sm:grid-cols-4'
+                : 'grid-cols-2'
           }`}
         >
           {rows.map((row) => (
@@ -232,7 +236,7 @@ export function ServiceHealthCardBody({ card, serviceHealth }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className={`grid gap-2 ${card.col_span <= 2 ? 'grid-cols-1' : 'grid-cols-3'}`}>
         <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-1.5">
           <div className="font-mono text-[10px] text-zinc-400">ONLINE</div>
           <div className="font-mono text-sm font-semibold tabular-nums text-emerald-300">
@@ -322,7 +326,11 @@ export function IntegrationCardBody({
 
   const layout = card.config?.layout === 'list' ? 'list' : 'grid';
   const metricColsClass =
-    metrics.length === 3 || card.col_span >= 6 ? 'grid-cols-3' : 'grid-cols-2';
+    card.col_span <= 2
+      ? 'grid-cols-1'
+      : metrics.length === 3 || card.col_span >= 6
+        ? 'grid-cols-3'
+        : 'grid-cols-2';
 
   return (
     <div className="space-y-2">
@@ -413,12 +421,14 @@ export function CustomMetricsCardBody({
   const layout = cfg.layout || 'grid';
   const colSetting = cfg.columns || 'auto';
   const gridColClass =
-    CUSTOM_METRIC_COL_CLASSES[colSetting] ||
-    (card.col_span >= 8
-      ? 'grid-cols-2 sm:grid-cols-4'
-      : card.col_span >= 4
-        ? 'grid-cols-2 sm:grid-cols-3'
-        : 'grid-cols-2');
+    card.col_span <= 2 && colSetting === 'auto'
+      ? 'grid-cols-1'
+      : CUSTOM_METRIC_COL_CLASSES[colSetting] ||
+        (card.col_span >= 8
+          ? 'grid-cols-2 sm:grid-cols-4'
+          : card.col_span >= 4
+            ? 'grid-cols-2 sm:grid-cols-3'
+            : 'grid-cols-2');
 
   const linkedApp = cfg.linkedAppId
     ? apps.find((a) => Number(a.id) === Number(cfg.linkedAppId))
@@ -570,6 +580,8 @@ export function PortalAppCardBody({
   }
 
   const styleMode = card.config?.style === 'banner' ? 'banner' : 'tile';
+  const isCompactTile =
+    styleMode === 'tile' && card.col_span <= 1 && card.row_span <= 1;
   const health = app.has_health_check ? healthMap?.[app.id] : null;
 
   return (
@@ -577,18 +589,20 @@ export function PortalAppCardBody({
       href={app.url}
       target={openInNewTab ? '_blank' : '_self'}
       rel={openInNewTab ? 'noopener noreferrer' : undefined}
-      className={`group flex rounded-xl border border-zinc-800/70 bg-zinc-950/60 p-2.5 transition hover:border-zinc-700 hover:bg-zinc-900/90 ${
+      className={`group flex h-full rounded-xl border border-zinc-800/70 bg-zinc-950/60 transition hover:border-zinc-700 hover:bg-zinc-900/90 ${
         styleMode === 'banner'
-          ? 'items-center gap-3'
-          : 'flex-col items-center justify-center text-center'
+          ? 'items-center gap-3 p-2.5'
+          : isCompactTile
+            ? 'flex-col items-center justify-center p-1.5 text-center'
+            : 'flex-col items-center justify-center p-2.5 text-center'
       }`}
     >
       <div className="relative shrink-0">
         <AppIcon
           icon={app.icon}
           name={app.name}
-          size={styleMode === 'banner' ? 'sm' : 'md'}
-          scale={styleMode === 'banner' ? 0.9 : 1}
+          size="sm"
+          scale={styleMode === 'banner' ? 0.9 : isCompactTile ? 0.85 : 1}
         />
         {health && (
           <span className="absolute -right-1 -top-1 rounded-full bg-zinc-950 p-0.5">
@@ -597,19 +611,19 @@ export function PortalAppCardBody({
         )}
       </div>
 
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-xs font-semibold text-zinc-100 group-hover:text-white">
+      <div className={styleMode === 'banner' ? 'min-w-0 flex-1' : 'mt-1 w-full min-w-0'}>
+        <div className="truncate text-[11px] font-semibold text-zinc-100 group-hover:text-white">
           {app.name}
         </div>
         {styleMode === 'banner' && app.description ? (
           <div className="truncate text-[11px] text-zinc-500">
             {app.description}
           </div>
-        ) : (
+        ) : !isCompactTile ? (
           <div className="truncate font-mono text-[10px] text-zinc-500">
             {app.category}
           </div>
-        )}
+        ) : null}
       </div>
     </a>
   );
@@ -641,9 +655,18 @@ export function PortalGroupCardBody({
     );
   }
 
+  const autoPortalColClass =
+    card.col_span <= 2
+      ? 'grid-cols-1'
+      : card.col_span <= 4
+        ? 'grid-cols-2'
+        : card.col_span <= 7
+          ? 'grid-cols-2 sm:grid-cols-3'
+          : 'grid-cols-2 sm:grid-cols-4';
   const colClass =
-    PORTAL_GROUP_COL_CLASSES[String(cfg.columns || 'auto')] ||
-    PORTAL_GROUP_COL_CLASSES.auto;
+    cfg.columns && cfg.columns !== 'auto'
+      ? PORTAL_GROUP_COL_CLASSES[String(cfg.columns)] || autoPortalColClass
+      : autoPortalColClass;
   const compact = cfg.iconSize === 'sm';
   const showDescriptions = Boolean(cfg.showDescriptions);
 
