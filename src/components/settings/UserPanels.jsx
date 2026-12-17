@@ -1,12 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
-import { resolveLandingTab } from '@/lib/dashboard';
+import {
+  GRID_CELL_SIZE,
+  computeGridColumnsForViewport,
+  evaluateMarginForDashboard,
+  resolveLandingTab,
+} from '@/lib/dashboard';
 import {
   CARD_GAP_PRESETS,
   CARD_SIZE_OPTIONS,
-  GRID_MARGIN_OPTIONS,
+  DEFAULT_SIDE_MARGIN,
+  MAX_SIDE_MARGIN,
+  MIN_SIDE_MARGIN,
+  SIDE_MARGIN_PRESETS,
+  SIDE_MARGIN_STEP,
+  normalizeGridMargin,
+  normalizeTabGridMargins,
+  resolveContainerMargin,
 } from '@/lib/layout';
 import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
 import { THEME_TIERS, THEMES } from '@/lib/themes';
@@ -132,10 +144,25 @@ export function UserAppearancePanel({
   onChange,
   isAdmin = false,
   tabLabels = {},
+  dashboardCards = [],
   advancedMode = false,
   onToggleAdvanced,
 }) {
   const [themeTierFilter, setThemeTierFilter] = useState('all');
+  const [viewportWidth, setViewportWidth] = useState(1440);
+  const [marginGuardNotice, setMarginGuardNotice] = useState(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncViewport = () => {
+      const w =
+        document.documentElement?.clientWidth || window.innerWidth || 1440;
+      setViewportWidth(w);
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
 
   const activeTheme = prefs.theme || 'dark';
   const filteredThemes =
@@ -146,13 +173,16 @@ export function UserAppearancePanel({
     THEME_TIERS.find((tier) => tier.id === themeTierFilter) || THEME_TIERS[0];
   const cardSize = prefs.card_size || 'icon';
   const cardGap = Number(prefs.card_gap) || 10;
-  const gridMargin = prefs.grid_margin || 'md';
-  const tabGridMargins =
-    prefs.tab_grid_margins && typeof prefs.tab_grid_margins === 'object'
-      ? prefs.tab_grid_margins
-      : {};
-  const globalMarginMeta =
-    GRID_MARGIN_OPTIONS.find((o) => o.id === gridMargin) || GRID_MARGIN_OPTIONS[2];
+  const gridMarginPx = normalizeGridMargin(prefs.grid_margin, DEFAULT_SIDE_MARGIN);
+  const tabGridMargins = normalizeTabGridMargins(prefs.tab_grid_margins);
+  const hasDashboardOverride = Object.prototype.hasOwnProperty.call(
+    tabGridMargins,
+    'dashboard'
+  );
+  const effectiveDashboardMarginPx = resolveContainerMargin(
+    { grid_margin: gridMarginPx, tab_grid_margins: tabGridMargins },
+    'dashboard'
+  );
   const accessibleTabs = [
     { id: 'bookmarks', label: (tabLabels?.bookmarks || '').trim() || 'Bookmarks' },
     { id: 'portal', label: (tabLabels?.portal || '').trim() || 'Portal' },
@@ -170,6 +200,129 @@ export function UserAppearancePanel({
   const uiScale = Number(prefs.ui_scale) || 1;
   const textScale = Number(prefs.text_scale) || 1;
   const iconScale = Number(prefs.icon_scale) || 1;
+  const globalColsOnScreen = computeGridColumnsForViewport(
+    viewportWidth,
+    gridMarginPx,
+    uiScale
+  );
+  const dashboardColsOnScreen = computeGridColumnsForViewport(
+    viewportWidth,
+    effectiveDashboardMarginPx,
+    uiScale
+  );
+
+  function formatCollidingSummary(collidingCards = []) {
+    const names = collidingCards
+      .map((c) => `"${(c.title || 'Widget').trim()}"`)
+      .filter(Boolean);
+    if (names.length <= 3) return names.join(', ');
+    return `${names.slice(0, 3).join(', ')}, and ${names.length - 3} more`;
+  }
+
+  function handleGlobalMarginChange(rawValue) {
+    const nextPx = normalizeGridMargin(rawValue, DEFAULT_SIDE_MARGIN);
+    if (
+      isAdmin &&
+      dashboardCards.length > 0 &&
+      !hasDashboardOverride &&
+      nextPx > effectiveDashboardMarginPx
+    ) {
+      const check = evaluateMarginForDashboard(
+        dashboardCards,
+        viewportWidth,
+        nextPx,
+        uiScale
+      );
+      if (!check.safe) {
+        const preservedDashboardPx = effectiveDashboardMarginPx;
+        onChange({
+          grid_margin: nextPx,
+          tab_grid_margins: {
+            ...tabGridMargins,
+            dashboard: preservedDashboardPx,
+          },
+        });
+        setMarginGuardNotice({
+          title: `Dashboard margin override kept at ${preservedDashboardPx}px`,
+          message: `Increasing global side margin to ${nextPx}px reduces available grid columns to ${check.nextCols}, which would overlap ${formatCollidingSummary(check.collidingCards)} (requiring column ${check.requiredCols}). Your Dashboard override has been locked at ${preservedDashboardPx}px while other tabs updated to ${nextPx}px. Maximum safe Dashboard margin on this ${viewportWidth}px viewport is ${check.maxSafeMarginPx}px.`,
+          maxSafeMarginPx: check.maxSafeMarginPx,
+          requiredCols: check.requiredCols,
+        });
+        return;
+      }
+    }
+    setMarginGuardNotice(null);
+    onChange({ grid_margin: nextPx });
+  }
+
+  function handleTabMarginChange(tabId, rawValueOrNull) {
+    if (tabId === 'dashboard' && isAdmin && dashboardCards.length > 0) {
+      const targetPx =
+        rawValueOrNull === null
+          ? gridMarginPx
+          : normalizeGridMargin(rawValueOrNull, DEFAULT_SIDE_MARGIN);
+      if (targetPx > effectiveDashboardMarginPx) {
+        const check = evaluateMarginForDashboard(
+          dashboardCards,
+          viewportWidth,
+          targetPx,
+          uiScale
+        );
+        if (!check.safe) {
+          setMarginGuardNotice({
+            title: `Kept Dashboard side margin at ${effectiveDashboardMarginPx}px`,
+            message: `${
+              rawValueOrNull === null
+                ? `Switching Dashboard back to the ${gridMarginPx}px global margin`
+                : `Setting Dashboard side margin to ${targetPx}px`
+            } would narrow the grid to ${check.nextCols} columns and land on top of ${formatCollidingSummary(check.collidingCards)} (extending to column ${check.requiredCols}). Your Dashboard override stayed unchanged at ${effectiveDashboardMarginPx}px. Maximum safe margin on this ${viewportWidth}px viewport is ${check.maxSafeMarginPx}px.`,
+            maxSafeMarginPx: check.maxSafeMarginPx,
+            requiredCols: check.requiredCols,
+          });
+          return;
+        }
+      }
+    }
+
+    setMarginGuardNotice(null);
+    const next = { ...tabGridMargins };
+    if (rawValueOrNull === null) {
+      delete next[tabId];
+    } else {
+      next[tabId] = normalizeGridMargin(rawValueOrNull, DEFAULT_SIDE_MARGIN);
+    }
+    onChange({ tab_grid_margins: next });
+  }
+
+  function handleResetTabOverrides() {
+    if (
+      isAdmin &&
+      dashboardCards.length > 0 &&
+      hasDashboardOverride &&
+      gridMarginPx > effectiveDashboardMarginPx
+    ) {
+      const check = evaluateMarginForDashboard(
+        dashboardCards,
+        viewportWidth,
+        gridMarginPx,
+        uiScale
+      );
+      if (!check.safe) {
+        onChange({
+          tab_grid_margins: { dashboard: effectiveDashboardMarginPx },
+        });
+        setMarginGuardNotice({
+          title: `Dashboard override kept at ${effectiveDashboardMarginPx}px`,
+          message: `Other tab overrides were cleared, but resetting Dashboard to the ${gridMarginPx}px global margin would shrink it to ${check.nextCols} columns and overlap ${formatCollidingSummary(check.collidingCards)} (requiring ${check.requiredCols} columns). Maximum safe margin on this ${viewportWidth}px viewport is ${check.maxSafeMarginPx}px.`,
+          maxSafeMarginPx: check.maxSafeMarginPx,
+          requiredCols: check.requiredCols,
+        });
+        return;
+      }
+    }
+    setMarginGuardNotice(null);
+    onChange({ tab_grid_margins: {} });
+  }
   const particlesEnabled = prefs.particles_enabled !== false;
   const particlesLinks = prefs.particles_links !== false;
   const particlesCount = prefs.particles_count ?? 60;
@@ -828,39 +981,163 @@ export function UserAppearancePanel({
 
       {/* Side Margin */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
-        <h3 className="text-sm font-semibold text-zinc-100">Side Margin</h3>
-        <p className="mt-1 text-xs text-zinc-400">
-          Control horizontal space on the sides of the portal. Cards automatically fill each row based on your chosen card size and available width.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-100">Side Margin</h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Fine-tune horizontal side padding in pixels. Dashboard grid cells always stay fixed at {GRID_CELL_SIZE}×{GRID_CELL_SIZE}px — widening or shrinking margins simply adds or removes equal grid columns.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <span className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                {globalColsOnScreen} grid cols on {viewportWidth}px
+              </span>
+            )}
+            <span className="font-mono text-xs font-semibold text-zinc-200">
+              {gridMarginPx}px / side
+            </span>
+          </div>
+        </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-          {GRID_MARGIN_OPTIONS.map((opt) => {
-            const active = gridMargin === opt.id;
+        {/* Fine Slider + Direct px Input */}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <input
+            type="range"
+            aria-label="Global Side Margin Slider"
+            min={MIN_SIDE_MARGIN}
+            max={MAX_SIDE_MARGIN}
+            step={SIDE_MARGIN_STEP}
+            value={gridMarginPx}
+            onChange={(e) => handleGlobalMarginChange(Number(e.target.value))}
+            className="min-w-[200px] flex-1 accent-zinc-200"
+          />
+          <div className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1">
+            <input
+              type="number"
+              aria-label="Global Side Margin Pixels"
+              min={MIN_SIDE_MARGIN}
+              max={MAX_SIDE_MARGIN}
+              step={4}
+              value={gridMarginPx}
+              onChange={(e) =>
+                handleGlobalMarginChange(
+                  e.target.value === '' ? 0 : e.target.value
+                )
+              }
+              className="w-14 bg-transparent text-right font-mono text-xs text-zinc-100 focus:outline-none"
+            />
+            <span className="font-mono text-[11px] text-zinc-500">px</span>
+          </div>
+        </div>
+
+        {/* Quick Margin Presets */}
+        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {SIDE_MARGIN_PRESETS.map((preset) => {
+            const active = gridMarginPx === preset.value;
             return (
               <button
-                key={opt.id}
+                key={preset.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onChange({ grid_margin: opt.id })}
-                className={`cursor-pointer rounded-xl border p-3 text-left transition ${
+                onClick={() => handleGlobalMarginChange(preset.value)}
+                className={`cursor-pointer rounded-xl border px-3 py-2 text-left transition ${
                   active
                     ? 'border-zinc-400 bg-zinc-800/80 ring-1 ring-zinc-400/40'
                     : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-700'
                 }`}
               >
-                <div className="mb-2.5 flex h-3 w-full items-center justify-center rounded border border-zinc-800 bg-zinc-950 px-0.5">
-                  <span className={`h-1.5 rounded-xs bg-zinc-400 ${opt.barWidth}`} />
-                </div>
                 <div className="text-xs font-semibold text-zinc-100">
-                  {opt.label}
+                  {preset.label}
                 </div>
-                <div className="mt-1 text-[11px] text-zinc-400">
-                  {opt.desc}
+                <div className="mt-0.5 font-mono text-[11px] text-zinc-400">
+                  {preset.value}px
                 </div>
               </button>
             );
           })}
         </div>
+
+        {/* Visual Equal-Cell Grid Capacity Preview */}
+        <div className="mt-4 rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-2.5">
+          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 mb-1.5">
+            <span>Left margin: {gridMarginPx}px</span>
+            {isAdmin ? (
+              <span>
+                {globalColsOnScreen} equal grid columns visible ({GRID_CELL_SIZE}px each)
+              </span>
+            ) : (
+              <span>Active canvas width</span>
+            )}
+            <span>Right margin: {gridMarginPx}px</span>
+          </div>
+          <div className="flex h-5 w-full items-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/50">
+            <div
+              style={{ width: `${Math.min(38, (gridMarginPx / Math.max(800, viewportWidth)) * 100)}%` }}
+              className="h-full shrink-0 bg-zinc-950/90 transition-all"
+            />
+            <div className="flex h-full min-w-0 flex-1 items-center justify-center gap-1 px-1.5">
+              {Array.from({ length: Math.min(20, isAdmin ? globalColsOnScreen : 10) }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className="h-3 w-3 shrink-0 rounded-xs border border-zinc-600/60 bg-zinc-400/35"
+                />
+              ))}
+            </div>
+            <div
+              style={{ width: `${Math.min(38, (gridMarginPx / Math.max(800, viewportWidth)) * 100)}%` }}
+              className="h-full shrink-0 bg-zinc-950/90 transition-all"
+            />
+          </div>
+        </div>
+
+        {/* Margin-Shrink Safety Calculation Warning */}
+        {marginGuardNotice && (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-amber-700/70 bg-amber-950/35 p-3.5 text-xs text-amber-100"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="font-semibold text-amber-200">
+                {marginGuardNotice.title}
+              </div>
+              <button
+                type="button"
+                onClick={() => setMarginGuardNotice(null)}
+                className="cursor-pointer rounded border border-amber-800/70 px-2 py-0.5 text-[11px] text-amber-200 hover:bg-amber-900/40"
+              >
+                Dismiss
+              </button>
+            </div>
+            <p className="mt-1 leading-relaxed text-amber-200/90">
+              {marginGuardNotice.message}
+            </p>
+            {marginGuardNotice.maxSafeMarginPx !== effectiveDashboardMarginPx &&
+              computeGridColumnsForViewport(
+                viewportWidth,
+                marginGuardNotice.maxSafeMarginPx,
+                uiScale
+              ) >= marginGuardNotice.requiredCols && (
+                <div className="mt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange({
+                        tab_grid_margins: {
+                          ...tabGridMargins,
+                          dashboard: marginGuardNotice.maxSafeMarginPx,
+                        },
+                      });
+                      setMarginGuardNotice(null);
+                    }}
+                    className="cursor-pointer rounded-lg border border-amber-600/70 bg-amber-900/40 px-2.5 py-1 text-[11px] font-medium text-amber-100 transition hover:bg-amber-900/70"
+                  >
+                    Set Dashboard to max safe ({marginGuardNotice.maxSafeMarginPx}px)
+                  </button>
+                </div>
+              )}
+          </div>
+        )}
 
         {/* Per-Tab Margin Overrides */}
         <div className="mt-5 border-t border-zinc-800/80 pt-4">
@@ -870,13 +1147,13 @@ export function UserAppearancePanel({
                 Per-Tab Overrides
               </h4>
               <p className="mt-0.5 text-[11px] text-zinc-500">
-                Optionally use a different width on specific tabs (for example, Full Width on Dashboard).
+                Fine-tune custom margins per tab (for example, 0px or 16px on Dashboard for maximum grid columns).
               </p>
             </div>
             {Object.keys(tabGridMargins).length > 0 && (
               <button
                 type="button"
-                onClick={() => onChange({ tab_grid_margins: {} })}
+                onClick={handleResetTabOverrides}
                 className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
               >
                 Reset overrides
@@ -884,40 +1161,102 @@ export function UserAppearancePanel({
             )}
           </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {accessibleTabs.map((tab) => {
-              const overrideVal = tabGridMargins[tab.id] || '';
+              const hasOverride = Object.prototype.hasOwnProperty.call(
+                tabGridMargins,
+                tab.id
+              );
+              const effectiveTabPx = hasOverride
+                ? tabGridMargins[tab.id]
+                : gridMarginPx;
+              const isDashTab = tab.id === 'dashboard';
               return (
                 <div
                   key={tab.id}
-                  className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3"
+                  className={`rounded-xl border p-3.5 transition ${
+                    hasOverride
+                      ? 'border-zinc-600/80 bg-zinc-950/90'
+                      : 'border-zinc-800/80 bg-zinc-950/60'
+                  }`}
                 >
-                  <label className="block text-xs font-medium text-zinc-200">
-                    {tab.label}
-                  </label>
-                  <select
-                    value={overrideVal}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      const next = { ...tabGridMargins };
-                      if (!val) {
-                        delete next[tab.id];
-                      } else {
-                        next[tab.id] = val;
-                      }
-                      onChange({ tab_grid_margins: next });
-                    }}
-                    className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-zinc-600 focus:outline-none"
-                  >
-                    <option value="">
-                      Inherit ({globalMarginMeta.label})
-                    </option>
-                    {GRID_MARGIN_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-medium text-zinc-200">
+                        {tab.label}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[10px] text-zinc-500">
+                        {hasOverride ? `Custom · ${effectiveTabPx}px` : `Inherit · ${gridMarginPx}px`}
+                        {isDashTab && isAdmin ? ` · ${dashboardColsOnScreen} cols` : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => handleTabMarginChange(tab.id, null)}
+                        className={`cursor-pointer rounded-md px-2 py-0.5 font-medium transition ${
+                          !hasOverride
+                            ? 'bg-zinc-700 text-zinc-100'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        Inherit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!hasOverride) {
+                            handleTabMarginChange(tab.id, gridMarginPx);
+                          }
+                        }}
+                        className={`cursor-pointer rounded-md px-2 py-0.5 font-medium transition ${
+                          hasOverride
+                            ? 'bg-zinc-700 text-zinc-100'
+                            : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        Custom
+                      </button>
+                    </div>
+                  </div>
+
+                  {hasOverride && (
+                    <div className="mt-3 flex items-center gap-2.5">
+                      <input
+                        type="range"
+                        aria-label={`${tab.label} Side Margin Slider`}
+                        min={MIN_SIDE_MARGIN}
+                        max={MAX_SIDE_MARGIN}
+                        step={SIDE_MARGIN_STEP}
+                        value={effectiveTabPx}
+                        onChange={(e) =>
+                          handleTabMarginChange(tab.id, Number(e.target.value))
+                        }
+                        className="min-w-0 flex-1 accent-zinc-200"
+                      />
+                      <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-0.5">
+                        <input
+                          type="number"
+                          aria-label={`${tab.label} Side Margin Pixels`}
+                          min={MIN_SIDE_MARGIN}
+                          max={MAX_SIDE_MARGIN}
+                          step={4}
+                          value={effectiveTabPx}
+                          onChange={(e) =>
+                            handleTabMarginChange(
+                              tab.id,
+                              e.target.value === '' ? 0 : e.target.value
+                            )
+                          }
+                          className="w-12 bg-transparent text-right font-mono text-[11px] text-zinc-100 focus:outline-none"
+                        />
+                        <span className="font-mono text-[10px] text-zinc-500">
+                          px
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

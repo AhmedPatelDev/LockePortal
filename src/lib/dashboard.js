@@ -3,11 +3,23 @@
  * and metric resolvers for the customizable per-admin Dashboard.
  */
 
-export const GRID_COLUMNS = 12;
-export const GRID_ROW_HEIGHT = 104;
+import {
+  DEFAULT_SIDE_MARGIN,
+  MAX_SIDE_MARGIN,
+  getEffectiveSideMarginPx,
+  normalizeGridMargin,
+} from './layout.js';
+
+export const GRID_CELL_SIZE = 104;
+export const GRID_ROW_HEIGHT = GRID_CELL_SIZE;
 export const GRID_GAP = 12;
+export const GRID_CELL_STEP = GRID_CELL_SIZE + GRID_GAP;
+export const DEFAULT_GRID_COLUMNS = 12;
+export const GRID_COLUMNS = DEFAULT_GRID_COLUMNS;
+export const MIN_GRID_COLUMNS = 4;
+export const MAX_GRID_COLUMNS = 32;
 export const MIN_COL_SPAN = 1;
-export const MAX_COL_SPAN = 12;
+export const MAX_COL_SPAN = MAX_GRID_COLUMNS;
 export const MIN_ROW_SPAN = 1;
 export const MAX_ROW_SPAN = 12;
 export const MAX_GRID_Y = 200;
@@ -45,7 +57,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 6,
     defaultRowSpan: 2,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
   service_health: {
     id: 'service_health',
@@ -55,7 +67,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 6,
     defaultRowSpan: 2,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
   custom_metrics: {
     id: 'custom_metrics',
@@ -66,7 +78,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 4,
     defaultRowSpan: 2,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
   integration: {
     id: 'integration',
@@ -76,7 +88,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 4,
     defaultRowSpan: 2,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
   portal_app: {
     id: 'portal_app',
@@ -86,7 +98,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 1,
     defaultRowSpan: 1,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
   portal_group: {
     id: 'portal_group',
@@ -96,7 +108,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 6,
     defaultRowSpan: 3,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
   bookmarks: {
     id: 'bookmarks',
@@ -106,7 +118,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 3,
     defaultRowSpan: 4,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
   rss: {
     id: 'rss',
@@ -116,7 +128,7 @@ export const CARD_TYPE_META = {
     defaultColSpan: 6,
     defaultRowSpan: 4,
     minColSpan: 1,
-    maxColSpan: 12,
+    maxColSpan: MAX_GRID_COLUMNS,
   },
 };
 
@@ -201,10 +213,11 @@ export function resolveLandingTab(prefs = {}, isAdmin = false) {
   return raw;
 }
 
-export function clampColSpan(value, fallback = 4) {
+export function clampColSpan(value, fallback = 4, maxCols = MAX_GRID_COLUMNS) {
+  const limit = Math.max(MIN_COL_SPAN, Math.min(MAX_GRID_COLUMNS, Math.trunc(Number(maxCols) || MAX_GRID_COLUMNS)));
   const n = Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(MIN_COL_SPAN, Math.min(MAX_COL_SPAN, Math.round(n)));
+  if (!Number.isFinite(n)) return Math.max(MIN_COL_SPAN, Math.min(limit, fallback));
+  return Math.max(MIN_COL_SPAN, Math.min(limit, Math.round(n)));
 }
 
 export function clampRowSpan(value, fallback = 2) {
@@ -213,9 +226,10 @@ export function clampRowSpan(value, fallback = 2) {
   return Math.max(MIN_ROW_SPAN, Math.min(MAX_ROW_SPAN, Math.round(n)));
 }
 
-export function clampGridX(value, colSpan = 1) {
-  const w = clampColSpan(colSpan, 1);
-  const maxX = Math.max(0, GRID_COLUMNS - w);
+export function clampGridX(value, colSpan = 1, maxCols = MAX_GRID_COLUMNS) {
+  const limit = Math.max(1, Math.min(MAX_GRID_COLUMNS, Math.trunc(Number(maxCols) || MAX_GRID_COLUMNS)));
+  const w = clampColSpan(colSpan, 1, limit);
+  const maxX = Math.max(0, limit - w);
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
   return Math.max(0, Math.min(maxX, Math.round(n)));
@@ -225,6 +239,99 @@ export function clampGridY(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
   return Math.max(0, Math.min(MAX_GRID_Y, Math.round(n)));
+}
+
+export function clampGridColumns(value, fallback = DEFAULT_GRID_COLUMNS) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(MIN_GRID_COLUMNS, Math.min(MAX_GRID_COLUMNS, Math.trunc(n)));
+}
+
+/**
+ * Exact pixel width occupied by `columns` fixed-size (104px) grid cells with 12px gaps.
+ */
+export function computeGridPixelWidth(columns) {
+  const cols = Math.max(1, Math.trunc(Number(columns) || 1));
+  return cols * GRID_CELL_SIZE + Math.max(0, cols - 1) * GRID_GAP;
+}
+
+/**
+ * Compute how many equal fixed-size grid columns fit inside `availableWidthPx`
+ * (scaled by `uiScale`). Every grid cell stays 104x104px regardless of margin.
+ */
+export function computeGridColumnsForWidth(availableWidthPx, uiScale = 1) {
+  const scale = Number(uiScale) > 0 ? Number(uiScale) : 1;
+  const effectiveWidth = Math.max(0, Number(availableWidthPx) || 0) / scale;
+  const raw = Math.floor((effectiveWidth + GRID_GAP) / GRID_CELL_STEP);
+  return Math.max(MIN_GRID_COLUMNS, Math.min(MAX_GRID_COLUMNS, raw));
+}
+
+/**
+ * Compute how many equal fixed-size grid columns fit for a viewport width + side margin (px per side).
+ */
+export function computeGridColumnsForViewport(
+  viewportWidthPx,
+  marginPx = DEFAULT_SIDE_MARGIN,
+  uiScale = 1
+) {
+  const vw = Math.max(320, Number(viewportWidthPx) || 1280);
+  const effectiveMargin = getEffectiveSideMarginPx(vw, marginPx);
+  const availableWidth = Math.max(0, vw - 2 * effectiveMargin);
+  return computeGridColumnsForWidth(availableWidth, uiScale);
+}
+
+/**
+ * Evaluate whether changing Dashboard's side margin to `targetMarginPx` on `viewportWidthPx`
+ * would shrink the grid column count so that it overlaps any existing widget's right edge.
+ */
+export function evaluateMarginForDashboard(
+  cards = [],
+  viewportWidthPx,
+  targetMarginPx,
+  uiScale = 1
+) {
+  const vw = Math.max(320, Number(viewportWidthPx) || 1280);
+  const scale = Number(uiScale) > 0 ? Number(uiScale) : 1;
+  const normalizedTarget = normalizeGridMargin(targetMarginPx, DEFAULT_SIDE_MARGIN);
+  const nextCols = computeGridColumnsForViewport(vw, normalizedTarget, scale);
+
+  let requiredCols = 0;
+  const collidingCards = [];
+  for (const card of cards || []) {
+    const cx = Number(card.grid_x);
+    const cw = clampColSpan(card.col_span, 1, MAX_GRID_COLUMNS);
+    const rightEdge = (Number.isFinite(cx) && cx >= 0 ? Math.trunc(cx) : 0) + cw;
+    requiredCols = Math.max(requiredCols, rightEdge);
+    if (rightEdge > nextCols) {
+      collidingCards.push(card);
+    }
+  }
+
+  const neededWidthPx =
+    requiredCols > 0 ? computeGridPixelWidth(requiredCols) * scale : 0;
+  let maxSafeMarginPx = MAX_SIDE_MARGIN;
+  if (requiredCols > 0) {
+    maxSafeMarginPx = Math.max(
+      0,
+      Math.min(MAX_SIDE_MARGIN, Math.floor((vw - neededWidthPx) / 2))
+    );
+    while (
+      maxSafeMarginPx > 0 &&
+      computeGridColumnsForViewport(vw, maxSafeMarginPx, scale) < requiredCols
+    ) {
+      maxSafeMarginPx -= 1;
+    }
+  }
+
+  return {
+    safe: collidingCards.length === 0,
+    targetMarginPx: normalizedTarget,
+    nextCols,
+    requiredCols,
+    maxSafeMarginPx,
+    collidingCards,
+    viewportWidthPx: vw,
+  };
 }
 
 /**

@@ -111,10 +111,15 @@ export default function WidgetModal({
   mode = 'add', // 'add' | 'edit'
   initialCard = null,
   initialSlot = null,
+  gridColumns = GRID_COLUMNS,
   data,
   onClose,
   onSave,
 }) {
+  const effectiveCols = Math.max(
+    gridColumns || GRID_COLUMNS,
+    initialCard ? (Number(initialCard.grid_x) || 0) + (Number(initialCard.col_span) || 1) : 0
+  );
   const availableIntegrations = data?.availableIntegrations || [];
   const apps = data?.apps || [];
   const bookmarks = data?.bookmarks || [];
@@ -220,7 +225,7 @@ export default function WidgetModal({
     setSaving(true);
     setError('');
     try {
-      const nextW = clampColSpan(colSpan, 4);
+      const nextW = clampColSpan(colSpan, 4, effectiveCols);
       const nextH = clampRowSpan(rowSpan, 2);
       const payload = {
         id: initialCard?.id || null,
@@ -231,7 +236,7 @@ export default function WidgetModal({
         config,
       };
       if (mode === 'edit' && gridX !== null && gridY !== null) {
-        payload.grid_x = clampGridX(gridX, nextW);
+        payload.grid_x = clampGridX(gridX, nextW, effectiveCols);
         payload.grid_y = clampGridY(gridY);
       } else if (
         mode === 'add' &&
@@ -246,7 +251,7 @@ export default function WidgetModal({
             h: nextH,
           },
           null,
-          GRID_COLUMNS
+          effectiveCols
         )
       ) {
         payload.grid_x = initialSlot.grid_x;
@@ -1329,12 +1334,12 @@ export default function WidgetModal({
                       Grid Size (Width × Height on 12-column grid)
                     </label>
                     <span className="font-mono text-[11px] text-zinc-400">
-                      {clampColSpan(colSpan)}×{clampRowSpan(rowSpan)}
+                      {clampColSpan(colSpan, 4, effectiveCols)}×{clampRowSpan(rowSpan)}
                     </span>
                   </div>
 
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {SIZE_PRESETS.map((preset) => {
+                    {SIZE_PRESETS.filter((p) => p.w <= effectiveCols).map((preset) => {
                       const active =
                         Number(colSpan) === preset.w &&
                         Number(rowSpan) === preset.h;
@@ -1362,15 +1367,15 @@ export default function WidgetModal({
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div>
                     <label className="block text-[11px] font-medium text-zinc-400">
-                      Width (1–{GRID_COLUMNS} cols)
+                      Width (1–{effectiveCols} cols)
                     </label>
                     <input
                       type="number"
                       min={1}
-                      max={GRID_COLUMNS}
+                      max={effectiveCols}
                       value={colSpan}
                       onChange={(e) =>
-                        setColSpan(clampColSpan(e.target.value, 1))
+                        setColSpan(clampColSpan(e.target.value, 1, effectiveCols))
                       }
                       className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-100"
                     />
@@ -1396,16 +1401,16 @@ export default function WidgetModal({
                     <>
                       <div>
                         <label className="block text-[11px] font-medium text-zinc-400">
-                          Column (1–{Math.max(1, GRID_COLUMNS - clampColSpan(colSpan) + 1)})
+                          Column (1–{Math.max(1, effectiveCols - clampColSpan(colSpan, 1, effectiveCols) + 1)})
                         </label>
                         <input
                           type="number"
                           min={1}
-                          max={Math.max(1, GRID_COLUMNS - clampColSpan(colSpan) + 1)}
-                          value={clampGridX(gridX, colSpan) + 1}
+                          max={Math.max(1, effectiveCols - clampColSpan(colSpan, 1, effectiveCols) + 1)}
+                          value={clampGridX(gridX, colSpan, effectiveCols) + 1}
                           onChange={(e) =>
                             setGridX(
-                              clampGridX(Number(e.target.value) - 1, colSpan)
+                              clampGridX(Number(e.target.value) - 1, colSpan, effectiveCols)
                             )
                           }
                           className="mt-1 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-100"
@@ -1433,7 +1438,7 @@ export default function WidgetModal({
 
                 {mode === 'add' &&
                   (() => {
-                    const nextW = clampColSpan(colSpan, 4);
+                    const nextW = clampColSpan(colSpan, 4, effectiveCols);
                     const nextH = clampRowSpan(rowSpan, 2);
                     const existing = data?.cards || [];
                     const clickedFits =
@@ -1448,13 +1453,13 @@ export default function WidgetModal({
                           h: nextH,
                         },
                         null,
-                        GRID_COLUMNS
+                        effectiveCols
                       );
                     const target = findFirstFreeSlot(
                       existing,
                       nextW,
                       nextH,
-                      GRID_COLUMNS,
+                      gridColumns || GRID_COLUMNS,
                       clickedFits ? initialSlot.grid_x : null,
                       clickedFits ? initialSlot.grid_y : null
                     );

@@ -9,6 +9,7 @@ import {
   getSystemSettings,
   getUserPreferences,
   isAdminSecretConfigured,
+  listAdminDashboardCards,
 } from '@/lib/db';
 import { getRequestOrigin } from '@/lib/request';
 import { getAdminVaultSession, getSession } from '@/lib/session';
@@ -80,6 +81,18 @@ export default async function SettingsPage({ searchParams }) {
   const adminVaultUnlocked =
     isAdmin && Boolean(await getAdminVaultSession(session));
 
+  const dashboardCards =
+    isAdmin && session?.sub
+      ? listAdminDashboardCards(session.sub).map((c) => ({
+          id: c.id,
+          title: c.title || c.card_type,
+          grid_x: c.grid_x,
+          grid_y: c.grid_y,
+          col_span: c.col_span,
+          row_span: c.row_span,
+        }))
+      : [];
+
   // Only load admin configuration/secrets when BOTH OIDC admin and Admin Vault are verified
   let adminProps = {};
   if (isAdmin && adminVaultUnlocked) {
@@ -107,6 +120,7 @@ export default async function SettingsPage({ searchParams }) {
         initialMode={initialMode}
         initialPrefs={initialPrefs}
         tabLabels={tabLabels}
+        dashboardCards={dashboardCards}
         callbackUrl={callbackUrl}
         initialAdminVault={{
           configured: adminVaultConfigured,

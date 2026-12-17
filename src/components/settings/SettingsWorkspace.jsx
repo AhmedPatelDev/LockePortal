@@ -77,6 +77,7 @@ export default function SettingsWorkspace({
   initialMode = 'basic',
   initialPrefs = {},
   tabLabels: initialTabLabels = {},
+  dashboardCards = [],
   callbackUrl = '',
   initialOidc = {},
   initialSystem = {},
@@ -383,6 +384,7 @@ export default function SettingsWorkspace({
                 onChange={updateDraftPrefs}
                 isAdmin={isAdmin}
                 tabLabels={tabLabels}
+                dashboardCards={dashboardCards}
                 advancedMode={advancedMode}
                 onToggleAdvanced={() => handleSetMode(!advancedMode)}
               />

@@ -17,6 +17,8 @@ import {
 import WidgetModal from '@/components/dashboard/WidgetModal';
 import {
   CARD_TYPE_META,
+  GRID_CELL_SIZE,
+  GRID_CELL_STEP,
   GRID_COLUMNS,
   GRID_GAP,
   GRID_ROW_HEIGHT,
@@ -25,6 +27,8 @@ import {
   clampGridX,
   clampGridY,
   clampRowSpan,
+  computeGridColumnsForWidth,
+  computeGridPixelWidth,
   computeMobileLayout,
   getGridTotalRows,
 } from '@/lib/dashboard';
@@ -50,9 +54,13 @@ export default function DashboardClient({
   const [resizeState, setResizeState] = useState(null);
   const dragRef = useRef(null);
   const resizeRef = useRef(null);
+  const containerRef = useRef(null);
   const gridRef = useRef(null);
   const undoTimerRef = useRef(null);
   const scaleRef = useRef(1);
+  const visibleColsRef = useRef(GRID_COLUMNS);
+  const renderColsRef = useRef(GRID_COLUMNS);
+  const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -61,6 +69,31 @@ export default function DashboardClient({
     const handler = (e) => setIsDesktop(e.matches);
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const measure = () => {
+      const nextWidth = Math.round(el.getBoundingClientRect().width || el.clientWidth || 0);
+      if (nextWidth > 0) {
+        setContainerWidth((prev) => (prev !== nextWidth ? nextWidth : prev));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        const w = Math.round(entry?.contentRect?.width || el.clientWidth || 0);
+        if (w > 0) {
+          setContainerWidth((prev) => (prev !== w ? w : prev));
+        }
+      });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, []);
 
   const fetchData = useCallback(async () => {
@@ -145,6 +178,7 @@ export default function DashboardClient({
           row_span: payload.row_span,
           grid_x: payload.grid_x,
           grid_y: payload.grid_y,
+          grid_columns: visibleColsRef.current,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -153,7 +187,10 @@ export default function DashboardClient({
       const res = await fetch('/api/dashboard/cards', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          grid_columns: visibleColsRef.current,
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Failed to create card.');
@@ -202,13 +239,17 @@ export default function DashboardClient({
         row_span: restored.row_span,
         grid_x: restored.grid_x,
         grid_y: restored.grid_y,
+        grid_columns: Math.max(
+          visibleColsRef.current,
+          (Number(restored.grid_x) || 0) + (Number(restored.col_span) || 1)
+        ),
         collapsed: restored.collapsed,
       }),
     });
     await fetchData();
   }
 
-  // Free 2D Drag-to-Move on desktop 12-column grid (no auto-compaction, zero neighbor shifting)
+  // Free 2D Drag-to-Move on fixed-cell desktop grid (equal cells at every margin)
   function beginDrag(e, card) {
     if (!isDesktop) return;
     if (e.button !== 0) return;
@@ -216,11 +257,13 @@ export default function DashboardClient({
     e.stopPropagation();
     setLayoutError('');
 
-    const gridWidth = gridRef.current?.clientWidth || 1200;
-    const cellStepX = (gridWidth + GRID_GAP) / GRID_COLUMNS;
-    const cellStepY = GRID_ROW_HEIGHT + GRID_GAP;
+    const cellStepX = GRID_CELL_STEP;
+    const cellStepY = GRID_CELL_STEP;
     const currentCards = data?.cards || [];
     const scale = scaleRef.current || 1;
+    const visibleColsNow = visibleColsRef.current || GRID_COLUMNS;
+    const activeCols = Math.max(visibleColsNow, renderColsRef.current || GRID_COLUMNS);
+    const dragColsLimit = card.col_span <= visibleColsNow ? Math.max(visibleColsNow, card.grid_x + card.col_span) : activeCols;
 
     const initial = {
       cardId: card.id,
@@ -247,14 +290,15 @@ export default function DashboardClient({
       const dyPx = (moveEvent.clientY - curr.startY) / scale;
       const nextX = clampGridX(
         curr.origX + Math.round(dxPx / cellStepX),
-        curr.w
+        curr.w,
+        dragColsLimit
       );
       const nextY = clampGridY(curr.origY + Math.round(dyPx / cellStepY));
       const valid = canPlaceRect(
         currentCards,
         { x: nextX, y: nextY, w: curr.w, h: curr.h },
         curr.cardId,
-        GRID_COLUMNS
+        dragColsLimit
       );
 
       const updated = {
@@ -288,6 +332,7 @@ export default function DashboardClient({
       await patchCard(curr.cardId, {
         grid_x: curr.targetX,
         grid_y: curr.targetY,
+        grid_columns: Math.max(visibleColsNow, curr.targetX + curr.w),
       });
     }
 
@@ -295,7 +340,7 @@ export default function DashboardClient({
     window.addEventListener('pointerup', onPointerUp);
   }
 
-  // Free 2D Drag-to-Resize on desktop 12-column grid (any W×H such as 1×1, 1×2, 2×4, 2×5)
+  // Free 2D Drag-to-Resize on fixed-cell desktop grid (equal 104x104px cells at every margin)
   function beginResize(e, card) {
     if (!isDesktop) return;
     if (e.button !== 0) return;
@@ -303,12 +348,15 @@ export default function DashboardClient({
     e.stopPropagation();
     setLayoutError('');
 
-    const gridWidth = gridRef.current?.clientWidth || 1200;
-    const cellStepX = (gridWidth + GRID_GAP) / GRID_COLUMNS;
-    const cellStepY = GRID_ROW_HEIGHT + GRID_GAP;
+    const cellStepX = GRID_CELL_STEP;
+    const cellStepY = GRID_CELL_STEP;
     const currentCards = data?.cards || [];
     const scale = scaleRef.current || 1;
-    const maxW = GRID_COLUMNS - card.grid_x;
+    const visibleColsNow = visibleColsRef.current || GRID_COLUMNS;
+    const maxW = Math.max(
+      card.col_span,
+      visibleColsNow - card.grid_x
+    );
 
     const initial = {
       cardId: card.id,
@@ -343,7 +391,7 @@ export default function DashboardClient({
         currentCards,
         { x: curr.x, y: curr.y, w: liveW, h: liveH },
         curr.cardId,
-        GRID_COLUMNS
+        Math.max(visibleColsNow, curr.x + liveW)
       );
 
       if (
@@ -376,6 +424,7 @@ export default function DashboardClient({
       await patchCard(curr.cardId, {
         col_span: curr.liveW,
         row_span: curr.liveH,
+        grid_columns: Math.max(visibleColsNow, curr.x + curr.liveW),
         collapsed: false,
       });
     }
@@ -514,17 +563,6 @@ export default function DashboardClient({
   const showBackdropCells =
     showDesktopGrid && (customizing || Boolean(dragState) || Boolean(resizeState));
 
-  const backdropCells = useMemo(() => {
-    if (!showBackdropCells) return [];
-    const list = [];
-    for (let y = 0; y < totalRows; y += 1) {
-      for (let x = 0; x < GRID_COLUMNS; x += 1) {
-        list.push({ x, y });
-      }
-    }
-    return list;
-  }, [showBackdropCells, totalRows]);
-
   return (
     <WorkspaceShell
       session={session}
@@ -539,27 +577,61 @@ export default function DashboardClient({
         const uiScale = Number(prefs?.ui_scale) || 1;
         scaleRef.current = uiScale;
         const openInNewTab = prefs?.open_in_new_tab !== false;
+        const effectiveWidth =
+          containerWidth > 0
+            ? containerWidth
+            : typeof window !== 'undefined'
+              ? Math.max(480, window.innerWidth - 288)
+              : 1380;
+        const visibleCols = computeGridColumnsForWidth(effectiveWidth, uiScale);
+        visibleColsRef.current = visibleCols;
+        const maxWidgetRight = cards.reduce(
+          (m, c) => Math.max(m, (Number(c.grid_x) || 0) + (Number(c.col_span) || 1)),
+          0
+        );
+        const renderCols = Math.max(visibleCols, maxWidgetRight);
+        renderColsRef.current = renderCols;
+        const gridPixelWidth = computeGridPixelWidth(renderCols);
+        const backdropCells = [];
+        if (showBackdropCells) {
+          for (let y = 0; y < totalRows; y += 1) {
+            for (let x = 0; x < renderCols; x += 1) {
+              backdropCells.push({ x, y });
+            }
+          }
+        }
 
         return (
-          <div
-            data-ui-scale={uiScale}
-            style={uiScale !== 1 ? { zoom: uiScale } : undefined}
-          >
-            {/* Top Dashboard Action Bar */}
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-                <span>Dashboard · {filteredCards.length} widgets</span>
-                {!isDesktop && (
-                  <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-zinc-400">
-                    Mobile layout · Desktop 12-col positions preserved
-                  </span>
-                )}
-                {customizing && isDesktop && (
-                  <span className="rounded border border-sky-500/40 bg-sky-950/40 px-2 py-0.5 text-[10px] normal-case tracking-normal text-sky-300">
-                    Edit Grid: Drag headers to move · Drag corners to resize · Click empty cells to place
-                  </span>
-                )}
-              </div>
+          <div ref={containerRef} className="w-full">
+            <div
+              data-ui-scale={uiScale}
+              style={uiScale !== 1 ? { zoom: uiScale } : undefined}
+            >
+              {/* Top Dashboard Action Bar */}
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+                  <span>Dashboard · {filteredCards.length} widgets</span>
+                  {isDesktop && (
+                    <span className="rounded border border-zinc-800/80 bg-zinc-900/70 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-zinc-400">
+                      {visibleCols} cols · {GRID_CELL_SIZE}×{GRID_CELL_SIZE}px cells
+                    </span>
+                  )}
+                  {isDesktop && renderCols > visibleCols && (
+                    <span className="rounded border border-amber-800/60 bg-amber-950/40 px-2 py-0.5 text-[10px] normal-case tracking-normal text-amber-300">
+                      Widgets extend to col {maxWidgetRight} · scroll or narrow margin
+                    </span>
+                  )}
+                  {!isDesktop && (
+                    <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-zinc-400">
+                      Mobile layout · Desktop grid positions preserved
+                    </span>
+                  )}
+                  {customizing && isDesktop && (
+                    <span className="rounded border border-sky-500/40 bg-sky-950/40 px-2 py-0.5 text-[10px] normal-case tracking-normal text-sky-300">
+                      Edit Grid: Drag headers to move · Drag corners to resize · Click empty cells to place
+                    </span>
+                  )}
+                </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -643,7 +715,7 @@ export default function DashboardClient({
                     : 'Your personal admin dashboard is empty.'}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Place widgets freely on the 12-column grid with custom sizes like 1×1, 1×2, 2×4, or 2×5.
+                  Place widgets freely on the equal-cell grid ({visibleCols} columns fit inside your current margin) with sizes like 1×1, 1×2, 2×4, or 2×5.
                 </p>
                 {!query.trim() && (
                   <div className="mt-4">
@@ -659,61 +731,64 @@ export default function DashboardClient({
                 )}
               </div>
             ) : showDesktopGrid ? (
-              /* DESKTOP: Strict 2D 12-Column Explicit-Coordinate Grid (Zero neighbor resizing, zero auto-compaction) */
-              <div
-                ref={gridRef}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
-                  gridTemplateRows: `repeat(${totalRows}, ${GRID_ROW_HEIGHT}px)`,
-                  gridAutoRows: `${GRID_ROW_HEIGHT}px`,
-                  gap: `${GRID_GAP}px`,
-                }}
-                className="relative select-none"
-              >
-                {/* Optional Grid Cell Guides + Click-to-Place Empty Slot */}
-                {showBackdropCells &&
-                  backdropCells.map((cell) => {
-                    const occupied = !canPlaceRect(
-                      cards,
-                      { x: cell.x, y: cell.y, w: 1, h: 1 },
-                      dragState?.cardId ?? resizeState?.cardId ?? null,
-                      GRID_COLUMNS
-                    );
-                    return (
-                      <div
-                        key={`cell-${cell.x}-${cell.y}`}
-                        style={{
-                          gridColumn: `${cell.x + 1} / span 1`,
-                          gridRow: `${cell.y + 1} / span 1`,
-                        }}
-                        onClick={() => {
-                          if (!occupied && customizing && !dragState && !resizeState) {
-                            setModalState({
-                              mode: 'add',
-                              initialSlot: { grid_x: cell.x, grid_y: cell.y },
-                            });
+              /* DESKTOP: Equal Fixed-Unit 2D Coordinate Grid (Cell size never changes with side margin) */
+              <div className={renderCols > visibleCols ? 'overflow-x-auto lp-scroll pb-2' : ''}>
+                <div
+                  ref={gridRef}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(${renderCols}, ${GRID_CELL_SIZE}px)`,
+                    gridTemplateRows: `repeat(${totalRows}, ${GRID_CELL_SIZE}px)`,
+                    gridAutoRows: `${GRID_CELL_SIZE}px`,
+                    gap: `${GRID_GAP}px`,
+                    width: `${gridPixelWidth}px`,
+                    marginInline: 'auto',
+                  }}
+                  className="relative select-none"
+                >
+                  {/* Optional Grid Cell Guides + Click-to-Place Empty Slot */}
+                  {showBackdropCells &&
+                    backdropCells.map((cell) => {
+                      const occupied = !canPlaceRect(
+                        cards,
+                        { x: cell.x, y: cell.y, w: 1, h: 1 },
+                        dragState?.cardId ?? resizeState?.cardId ?? null,
+                        renderCols
+                      );
+                      return (
+                        <div
+                          key={`cell-${cell.x}-${cell.y}`}
+                          style={{
+                            gridColumn: `${cell.x + 1} / span 1`,
+                            gridRow: `${cell.y + 1} / span 1`,
+                          }}
+                          onClick={() => {
+                            if (!occupied && customizing && !dragState && !resizeState) {
+                              setModalState({
+                                mode: 'add',
+                                initialSlot: { grid_x: cell.x, grid_y: cell.y },
+                              });
+                            }
+                          }}
+                          title={
+                            !occupied && customizing
+                              ? `Click to add widget at Col ${cell.x + 1}, Row ${cell.y + 1}`
+                              : undefined
                           }
-                        }}
-                        title={
-                          !occupied && customizing
-                            ? `Click to add widget at Col ${cell.x + 1}, Row ${cell.y + 1}`
-                            : undefined
-                        }
-                        className={`z-0 flex items-center justify-center rounded-xl border border-dashed transition ${
-                          occupied
-                            ? 'pointer-events-none border-zinc-800/30 bg-transparent'
-                            : customizing
-                              ? 'cursor-pointer border-zinc-800/80 bg-zinc-950/35 text-zinc-700 hover:border-sky-500/50 hover:bg-sky-950/20 hover:text-sky-400'
-                              : 'pointer-events-none border-zinc-800/50 bg-zinc-950/20'
-                        }`}
-                      >
-                        {!occupied && customizing && (
-                          <PlusIcon className="h-3.5 w-3.5 opacity-40" />
-                        )}
-                      </div>
-                    );
-                  })}
+                          className={`z-0 flex items-center justify-center rounded-xl border border-dashed transition ${
+                            occupied
+                              ? 'pointer-events-none border-zinc-800/30 bg-transparent'
+                              : customizing
+                                ? 'cursor-pointer border-zinc-800/80 bg-zinc-950/35 text-zinc-700 hover:border-sky-500/50 hover:bg-sky-950/20 hover:text-sky-400'
+                                : 'pointer-events-none border-zinc-800/50 bg-zinc-950/20'
+                          }`}
+                        >
+                          {!occupied && customizing && (
+                            <PlusIcon className="h-3.5 w-3.5 opacity-40" />
+                          )}
+                        </div>
+                      );
+                    })}
 
                 {/* Live Drop Ghost during Drag */}
                 {dragState && (
@@ -1000,6 +1075,7 @@ export default function DashboardClient({
                     </section>
                   );
                 })}
+                </div>
               </div>
             ) : (
               /* MOBILE / TABLET / SEARCH FILTERED VIEW: Smart non-destructive 2-col responsive conversion */
@@ -1124,11 +1200,13 @@ export default function DashboardClient({
                 mode={modalState.mode}
                 initialCard={modalState.card || null}
                 initialSlot={modalState.initialSlot || null}
+                gridColumns={visibleCols}
                 data={data}
                 onClose={() => setModalState(null)}
                 onSave={handleSaveModal}
               />
             )}
+            </div>
           </div>
         );
       }}

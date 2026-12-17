@@ -63,6 +63,9 @@ export async function PATCH(request, { params }) {
   if (body?.grid_y !== undefined) {
     patch.grid_y = body.grid_y;
   }
+  if (body?.grid_columns !== undefined) {
+    patch.grid_columns = body.grid_columns;
+  }
   if (body?.collapsed !== undefined) {
     patch.collapsed = Boolean(body.collapsed);
   }

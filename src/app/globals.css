@@ -991,3 +991,21 @@ html[data-theme] .lp-transparent {
   background-image: none !important;
   backdrop-filter: none !important;
 }
+
+/* ==========================================================================
+   Fine-Grained Workspace Side Margin Container
+   ========================================================================== */
+
+.lp-workspace-container {
+  width: 100%;
+  max-width: none;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+@media (min-width: 640px) {
+  .lp-workspace-container {
+    padding-left: min(var(--lp-side-margin, 144px), 38vw);
+    padding-right: min(var(--lp-side-margin, 144px), 38vw);
+  }
+}

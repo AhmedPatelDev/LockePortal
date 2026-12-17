@@ -10,9 +10,11 @@ import {
 } from '@/lib/crypto';
 import {
   GRID_COLUMNS,
+  MAX_GRID_COLUMNS,
   VALID_CARD_TYPE_SET,
   canPlaceRect,
   clampColSpan,
+  clampGridColumns,
   clampGridX,
   clampGridY,
   clampRowSpan,
@@ -20,9 +22,10 @@ import {
   resolveOverlappingCards,
 } from '@/lib/dashboard';
 import {
-  TAB_MARGIN_IDS,
+  DEFAULT_SIDE_MARGIN,
   VALID_CARD_SIZES,
-  VALID_GRID_MARGINS,
+  normalizeGridMargin,
+  normalizeTabGridMargins,
 } from '@/lib/layout';
 import { VALID_THEME_IDS } from '@/lib/themes';
 
@@ -39,7 +42,7 @@ export const DEFAULT_USER_PREFERENCES = {
   card_density: 'comfortable',
   card_size: 'icon',
   card_gap: 10,
-  grid_margin: 'md',
+  grid_margin: DEFAULT_SIDE_MARGIN,
   tab_grid_margins: {},
   show_descriptions: true,
   show_health_dots: true,
@@ -356,7 +359,19 @@ export function getDb() {
         'UPDATE admin_dashboard_cards SET grid_x = ?, grid_y = ? WHERE id = ?'
       );
       for (const rows of byUser.values()) {
-        const { relocated } = resolveOverlappingCards(rows, GRID_COLUMNS);
+        const userMaxCols = Math.min(
+          MAX_GRID_COLUMNS,
+          rows.reduce(
+            (m, r) =>
+              Math.max(
+                m,
+                Math.max(0, Number(r.grid_x) || 0) +
+                  clampColSpan(r.col_span, 4, MAX_GRID_COLUMNS)
+              ),
+            GRID_COLUMNS
+          )
+        );
+        const { relocated } = resolveOverlappingCards(rows, userMaxCols);
         for (const item of relocated) {
           fixStmt.run(item.grid_x, item.grid_y, item.id);
         }
@@ -913,21 +928,11 @@ export function normalizeUserPreferences(raw = {}) {
       DEFAULT_USER_PREFERENCES.card_gap,
       true
     ),
-    grid_margin: VALID_GRID_MARGINS.has(src.grid_margin)
-      ? src.grid_margin
-      : DEFAULT_USER_PREFERENCES.grid_margin,
-    tab_grid_margins: (() => {
-      const out = {};
-      if (src.tab_grid_margins && typeof src.tab_grid_margins === 'object') {
-        for (const tabId of TAB_MARGIN_IDS) {
-          const val = src.tab_grid_margins[tabId];
-          if (typeof val === 'string' && VALID_GRID_MARGINS.has(val)) {
-            out[tabId] = val;
-          }
-        }
-      }
-      return out;
-    })(),
+    grid_margin: normalizeGridMargin(
+      src.grid_margin,
+      DEFAULT_USER_PREFERENCES.grid_margin
+    ),
+    tab_grid_margins: normalizeTabGridMargins(src.tab_grid_margins),
     show_descriptions:
       typeof src.show_descriptions === 'boolean'
         ? src.show_descriptions
@@ -1447,7 +1452,7 @@ export function reorderDashboardWidgets(orderedIds = []) {
 
 function formatAdminDashboardCardRow(row) {
   if (!row) return null;
-  const colSpan = clampColSpan(row.col_span, 4);
+  const colSpan = clampColSpan(row.col_span, 4, MAX_GRID_COLUMNS);
   return {
     id: row.id,
     user_sub: row.user_sub,
@@ -1456,7 +1461,7 @@ function formatAdminDashboardCardRow(row) {
     config: safeJsonParse(row.config_json, {}),
     col_span: colSpan,
     row_span: clampRowSpan(row.row_span, 2),
-    grid_x: Number(row.grid_x) >= 0 ? clampGridX(row.grid_x, colSpan) : 0,
+    grid_x: Number(row.grid_x) >= 0 ? clampGridX(row.grid_x, colSpan, MAX_GRID_COLUMNS) : 0,
     grid_y: Number(row.grid_y) >= 0 ? clampGridY(row.grid_y) : 0,
     collapsed: row.collapsed === 1 || row.collapsed === true,
     sort_order: Number.isFinite(Number(row.sort_order))
@@ -1564,7 +1569,6 @@ export function createAdminDashboardCard(userSub, input = {}) {
   ensureAdminDashboardInitialized(userSub);
   const db = getDb();
 
-  const colSpan = clampColSpan(input.col_span, 4);
   const rowSpan = clampRowSpan(input.row_span, 2);
   const hasPreferredX =
     input.grid_x !== undefined &&
@@ -1596,6 +1600,17 @@ export function createAdminDashboardCard(userSub, input = {}) {
       .all(String(userSub))
       .map(formatAdminDashboardCardRow);
 
+    const maxExistingRight = existingCards.reduce(
+      (m, c) => Math.max(m, (Number(c.grid_x) || 0) + (Number(c.col_span) || 1)),
+      GRID_COLUMNS
+    );
+    const gridCols =
+      input.grid_columns !== undefined && input.grid_columns !== null
+        ? Math.min(MAX_GRID_COLUMNS, clampGridColumns(input.grid_columns, GRID_COLUMNS))
+        : Math.min(MAX_GRID_COLUMNS, maxExistingRight);
+    const placementCols = Math.min(MAX_GRID_COLUMNS, Math.max(gridCols, maxExistingRight));
+    const colSpan = clampColSpan(input.col_span, 4, gridCols);
+
     const maxRow = db
       .prepare(
         'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM admin_dashboard_cards WHERE user_sub = ?'
@@ -1614,19 +1629,19 @@ export function createAdminDashboardCard(userSub, input = {}) {
         existingCards,
         { x: preferredX, y: preferredY, w: colSpan, h: rowSpan },
         null,
-        GRID_COLUMNS
+        placementCols
       );
 
     const slot = preferredValid
       ? { x: preferredX, y: preferredY }
-      : findFirstFreeSlot(existingCards, colSpan, rowSpan, GRID_COLUMNS, null, null);
+      : findFirstFreeSlot(existingCards, colSpan, rowSpan, gridCols, null, null);
 
     if (
       !canPlaceRect(
         existingCards,
         { x: slot.x, y: slot.y, w: colSpan, h: rowSpan },
         null,
-        GRID_COLUMNS
+        placementCols
       )
     ) {
       const err = new Error('Unable to find a non-overlapping grid slot for this widget.');
@@ -1666,9 +1681,20 @@ export function updateAdminDashboardCard(id, userSub, patch = {}) {
   const existing = getAdminDashboardCardById(id, userSub);
   if (!existing) return null;
 
+  const allCards = listAdminDashboardCards(userSub);
+  const maxExistingRight = allCards.reduce(
+    (m, c) => Math.max(m, (Number(c.grid_x) || 0) + (Number(c.col_span) || 1)),
+    GRID_COLUMNS
+  );
+  const requestedCols =
+    patch.grid_columns !== undefined && patch.grid_columns !== null
+      ? clampGridColumns(patch.grid_columns, GRID_COLUMNS)
+      : GRID_COLUMNS;
+  const gridCols = Math.min(MAX_GRID_COLUMNS, Math.max(requestedCols, maxExistingRight));
+
   const nextColSpan =
     patch.col_span !== undefined
-      ? clampColSpan(patch.col_span, existing.col_span)
+      ? clampColSpan(patch.col_span, existing.col_span, gridCols)
       : existing.col_span;
   const nextRowSpan =
     patch.row_span !== undefined
@@ -1676,8 +1702,8 @@ export function updateAdminDashboardCard(id, userSub, patch = {}) {
       : existing.row_span;
   const nextGridX =
     patch.grid_x !== undefined
-      ? clampGridX(patch.grid_x, nextColSpan)
-      : clampGridX(existing.grid_x, nextColSpan);
+      ? clampGridX(patch.grid_x, nextColSpan, gridCols)
+      : clampGridX(existing.grid_x, nextColSpan, gridCols);
   const nextGridY =
     patch.grid_y !== undefined
       ? clampGridY(patch.grid_y)
@@ -1690,12 +1716,11 @@ export function updateAdminDashboardCard(id, userSub, patch = {}) {
     nextGridY !== existing.grid_y;
 
   if (geometryChanged) {
-    const allCards = listAdminDashboardCards(userSub);
     const fits = canPlaceRect(
       allCards,
       { x: nextGridX, y: nextGridY, w: nextColSpan, h: nextRowSpan },
       existing.id,
-      GRID_COLUMNS
+      gridCols
     );
     if (!fits) {
       const err = new Error('That grid position or size overlaps another widget.');

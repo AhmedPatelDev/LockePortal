@@ -6,6 +6,7 @@ import PrimaryTabs from '@/components/PrimaryTabs';
 import ProfileMenu from '@/components/ProfileMenu';
 import TopUtilityBar from '@/components/TopUtilityBar';
 import {
+  getContainerMarginStyle,
   getContainerWidthClass,
   resolveContainerMargin,
 } from '@/lib/layout';
@@ -54,6 +55,7 @@ export default function WorkspaceShell({
 
       <div
         data-grid-margin={gridMargin}
+        style={getContainerMarginStyle(gridMargin)}
         className={`relative z-10 mx-auto pb-20 pt-6 ${getContainerWidthClass(gridMargin)}`}
       >
         {/* Single-row 3-column utility bar: Time (Left) · Search (Center) · Weather (Right) */}
