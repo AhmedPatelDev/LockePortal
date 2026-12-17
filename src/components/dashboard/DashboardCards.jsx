@@ -9,12 +9,14 @@ import {
 } from '@/components/dashboard/DashboardIcons';
 import {
   METRIC_ACCENTS,
+  clampColSpan,
+  clampRowSpan,
   formatRelativeTime,
   formatUptime,
   resolveCustomMetricItem,
 } from '@/lib/dashboard';
 
-function Sparkline({ samples = [], color = '#e4e4e7' }) {
+function Sparkline({ samples = [], color = '#e4e4e7', heightClass = 'h-6' }) {
   const points =
     samples.length >= 2 ? samples : [samples[0] ?? 0, samples[0] ?? 0];
   const max = 100;
@@ -32,7 +34,7 @@ function Sparkline({ samples = [], color = '#e4e4e7' }) {
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className="h-6 w-full overflow-visible"
+      className={`w-full overflow-visible ${heightClass}`}
       aria-hidden="true"
     >
       <polyline
@@ -80,22 +82,101 @@ const PORTAL_GROUP_COL_CLASSES = {
   6: 'grid-cols-3 sm:grid-cols-6',
 };
 
-const CUSTOM_METRIC_COL_CLASSES = {
+const EXPLICIT_METRIC_COL_CLASSES = {
   1: 'grid-cols-1',
   2: 'grid-cols-2',
   3: 'grid-cols-2 sm:grid-cols-3',
   4: 'grid-cols-2 sm:grid-cols-4',
 };
 
+const TILE_SCALE_STYLES = {
+  tight: {
+    pad: 'px-2 py-1',
+    label: 'text-[10px]',
+    value: 'text-xs',
+    gap: 'gap-1',
+  },
+  normal: {
+    pad: 'px-2.5 py-1.5',
+    label: 'text-[10px]',
+    value: 'text-sm',
+    gap: 'gap-1.5',
+  },
+  spacious: {
+    pad: 'px-3 py-2.5',
+    label: 'text-xs',
+    value: 'text-lg sm:text-xl',
+    gap: 'gap-2',
+  },
+  hero: {
+    pad: 'px-4 py-3',
+    label: 'text-xs',
+    value: 'text-2xl sm:text-3xl',
+    gap: 'gap-2.5',
+  },
+};
+
+function getCardDensity(card) {
+  const w = clampColSpan(card?.col_span, 4);
+  const h = clampRowSpan(card?.row_span, 2);
+  const hasHeader = !card?.config?.hideHeader;
+  const effectiveH = h + (hasHeader ? 0 : 0.35);
+  const hideBorder = Boolean(card?.config?.hideBorder);
+  const transparentBg = Boolean(card?.config?.transparentBg);
+  return {
+    w,
+    h,
+    hasHeader,
+    effectiveH,
+    isTightRow: h <= 1 && hasHeader,
+    isCompact: h <= 1,
+    isNarrow: w <= 2,
+    frameless: hideBorder && transparentBg,
+    transparentBg,
+  };
+}
+
+function pickAutoGridCols(w, effectiveH, itemCount) {
+  if (w <= 1) return 'grid-cols-1';
+  if (w === 2) {
+    return itemCount >= 2 && effectiveH >= 3 ? 'grid-cols-1' : 'grid-cols-2';
+  }
+  if (w <= 4) {
+    if (itemCount <= 1) return 'grid-cols-1';
+    if (itemCount === 2 && effectiveH >= 3) return 'grid-cols-1 sm:grid-cols-2';
+    return 'grid-cols-2';
+  }
+  if (w <= 7) {
+    if (itemCount <= 1) return 'grid-cols-1';
+    if (itemCount === 2) return 'grid-cols-2';
+    if (itemCount === 3) return 'grid-cols-3';
+    if (effectiveH <= 1.5 && itemCount >= 4) return 'grid-cols-2 sm:grid-cols-4';
+    return 'grid-cols-2 sm:grid-cols-3';
+  }
+  if (itemCount <= 2) return 'grid-cols-2';
+  if (itemCount === 3) return 'grid-cols-3';
+  return 'grid-cols-2 sm:grid-cols-4';
+}
+
+function getTileScaleKey(w, effectiveH, itemCount, isTightRow) {
+  const count = Math.max(1, itemCount);
+  if (isTightRow && count > 1) return 'tight';
+  const areaPerItem = (w * effectiveH) / count;
+  if (areaPerItem >= 4.5) return 'hero';
+  if (areaPerItem >= 2.2) return 'spacious';
+  return 'normal';
+}
+
 export function TelemetryCardBody({ card, telemetry }) {
   if (!telemetry) {
     return (
-      <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
+      <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
         Loading system telemetry...
       </div>
     );
   }
 
+  const { w, effectiveH, isTightRow, transparentBg } = getCardDensity(card);
   const cfg = card.config || {};
   const sparklines = cfg.displayMode === 'sparklines';
   const rows = [];
@@ -140,49 +221,70 @@ export function TelemetryCardBody({ card, telemetry }) {
     });
   }
 
+  const scaleKey = getTileScaleKey(w, effectiveH, rows.length, isTightRow);
+  const scale = TILE_SCALE_STYLES[scaleKey];
+  const colClass = pickAutoGridCols(w, effectiveH, rows.length);
+  const showDetail = !isTightRow && effectiveH >= 1.5;
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500">
-        <span>Uptime {formatUptime(telemetry.uptime)}</span>
-        <span className="rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-zinc-400">
-          {sparklines ? 'Sparklines' : 'Bars'}
-        </span>
-      </div>
+    <div className="flex h-full flex-col gap-1.5">
+      {!isTightRow && (
+        <div className="flex shrink-0 items-center justify-between font-mono text-[10px] text-zinc-500">
+          <span>Uptime {formatUptime(telemetry.uptime)}</span>
+          <span className="rounded border border-zinc-800 bg-zinc-950/70 px-1.5 py-0.5 text-zinc-400">
+            {sparklines ? 'Sparklines' : 'Bars'}
+          </span>
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <p className="text-xs text-zinc-500">
           All telemetry sensors hidden in card settings.
         </p>
       ) : (
-        <div
-          className={`grid gap-2 ${
-            card.col_span <= 2
-              ? 'grid-cols-1'
-              : card.col_span >= 6
-                ? 'grid-cols-2 sm:grid-cols-4'
-                : 'grid-cols-2'
-          }`}
-        >
+        <div className={`grid flex-1 auto-rows-fr ${scale.gap} ${colClass}`}>
           {rows.map((row) => (
             <div
               key={row.label}
-              className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-2"
+              className={`flex flex-col justify-center rounded-lg border border-zinc-800/80 ${
+                transparentBg ? 'bg-zinc-950/35' : 'bg-zinc-950/70'
+              } ${scale.pad}`}
             >
               <div className="flex items-baseline justify-between gap-1.5">
-                <span className="font-mono text-[10px] font-medium text-zinc-400">
+                <span className={`font-mono font-medium text-zinc-400 ${scale.label}`}>
                   {row.label}
                 </span>
-                <span className="font-mono text-xs font-semibold tabular-nums text-zinc-100">
+                <span className={`font-mono font-semibold tabular-nums text-zinc-100 ${scale.value}`}>
                   {row.percent}%
                 </span>
               </div>
 
               {sparklines ? (
                 <div className="mt-1">
-                  <Sparkline samples={row.history} color={row.color} />
+                  <Sparkline
+                    samples={row.history}
+                    color={row.color}
+                    heightClass={
+                      scaleKey === 'hero'
+                        ? 'h-10'
+                        : scaleKey === 'spacious'
+                          ? 'h-8'
+                          : isTightRow
+                            ? 'h-4'
+                            : 'h-6'
+                    }
+                  />
                 </div>
               ) : (
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className={`mt-1 w-full overflow-hidden rounded-full bg-zinc-800 ${
+                    scaleKey === 'hero'
+                      ? 'h-2'
+                      : isTightRow
+                        ? 'h-1'
+                        : 'h-1.5'
+                  }`}
+                >
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{
@@ -193,9 +295,11 @@ export function TelemetryCardBody({ card, telemetry }) {
                 </div>
               )}
 
-              <p className="mt-1 truncate font-mono text-[10px] text-zinc-500">
-                {row.detail}
-              </p>
+              {showDetail && (
+                <p className="mt-1 truncate font-mono text-[10px] text-zinc-500">
+                  {row.detail}
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -207,62 +311,88 @@ export function TelemetryCardBody({ card, telemetry }) {
 export function ServiceHealthCardBody({ card, serviceHealth }) {
   if (!serviceHealth) {
     return (
-      <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
+      <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
         Loading service health...
       </div>
     );
   }
 
-  const showOfflineList = card.config?.showOfflineList !== false;
+  const { w, effectiveH, isTightRow, transparentBg } = getCardDensity(card);
+  const showOfflineList =
+    card.config?.showOfflineList !== false &&
+    effectiveH >= 1.5 &&
+    serviceHealth.offlineApps?.length > 0;
   const pct =
     serviceHealth.monitored > 0
       ? Math.round((serviceHealth.online / serviceHealth.monitored) * 100)
       : 100;
 
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-[10px] font-mono">
-        <span className="text-zinc-500">
-          Monitored {serviceHealth.monitored}/{serviceHealth.total}
-        </span>
-        <span
-          className={
-            serviceHealth.offline > 0
-              ? 'rounded border border-red-900/70 bg-red-950/60 px-1.5 py-0.5 text-red-300'
-              : 'rounded border border-emerald-900/70 bg-emerald-950/60 px-1.5 py-0.5 text-emerald-300'
-          }
-        >
-          {serviceHealth.monitored === 0 ? 'No checks' : `${pct}% up`}
-        </span>
-      </div>
+  const scaleKey = getTileScaleKey(w, showOfflineList ? 1.5 : effectiveH, 3, isTightRow);
+  const scale = TILE_SCALE_STYLES[scaleKey];
+  const kpiColClass = w <= 2 && effectiveH >= 3 ? 'grid-cols-1' : 'grid-cols-3';
 
-      <div className={`grid gap-2 ${card.col_span <= 2 ? 'grid-cols-1' : 'grid-cols-3'}`}>
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-1.5">
-          <div className="font-mono text-[10px] text-zinc-400">ONLINE</div>
-          <div className="font-mono text-sm font-semibold tabular-nums text-emerald-300">
+  return (
+    <div className="flex h-full flex-col gap-1.5">
+      {!isTightRow && (
+        <div className="flex shrink-0 items-center justify-between font-mono text-[10px]">
+          <span className="text-zinc-500">
+            Monitored {serviceHealth.monitored}/{serviceHealth.total}
+          </span>
+          <span
+            className={
+              serviceHealth.offline > 0
+                ? 'rounded border border-red-900/70 bg-red-950/60 px-1.5 py-0.5 text-red-300'
+                : 'rounded border border-emerald-900/70 bg-emerald-950/60 px-1.5 py-0.5 text-emerald-300'
+            }
+          >
+            {serviceHealth.monitored === 0 ? 'No checks' : `${pct}% up`}
+          </span>
+        </div>
+      )}
+
+      <div
+        className={`grid auto-rows-fr ${scale.gap} ${kpiColClass} ${
+          showOfflineList ? 'shrink-0' : 'flex-1'
+        }`}
+      >
+        <div
+          className={`flex flex-col justify-center rounded-lg border border-zinc-800/80 ${
+            transparentBg ? 'bg-zinc-950/35' : 'bg-zinc-950/70'
+          } ${scale.pad}`}
+        >
+          <div className={`font-mono text-zinc-400 ${scale.label}`}>ONLINE</div>
+          <div className={`font-mono font-semibold tabular-nums text-emerald-300 ${scale.value}`}>
             {serviceHealth.online}
           </div>
         </div>
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-1.5">
-          <div className="font-mono text-[10px] text-zinc-400">OFFLINE</div>
+        <div
+          className={`flex flex-col justify-center rounded-lg border border-zinc-800/80 ${
+            transparentBg ? 'bg-zinc-950/35' : 'bg-zinc-950/70'
+          } ${scale.pad}`}
+        >
+          <div className={`font-mono text-zinc-400 ${scale.label}`}>OFFLINE</div>
           <div
-            className={`font-mono text-sm font-semibold tabular-nums ${
+            className={`font-mono font-semibold tabular-nums ${scale.value} ${
               serviceHealth.offline > 0 ? 'text-red-400' : 'text-zinc-200'
             }`}
           >
             {serviceHealth.offline}
           </div>
         </div>
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-1.5">
-          <div className="font-mono text-[10px] text-zinc-400">UNKNOWN</div>
-          <div className="font-mono text-sm font-semibold tabular-nums text-zinc-400">
+        <div
+          className={`flex flex-col justify-center rounded-lg border border-zinc-800/80 ${
+            transparentBg ? 'bg-zinc-950/35' : 'bg-zinc-950/70'
+          } ${scale.pad}`}
+        >
+          <div className={`font-mono text-zinc-400 ${scale.label}`}>UNKNOWN</div>
+          <div className={`font-mono font-semibold tabular-nums text-zinc-400 ${scale.value}`}>
             {serviceHealth.unknown}
           </div>
         </div>
       </div>
 
-      {showOfflineList && serviceHealth.offlineApps?.length > 0 && (
-        <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg border border-red-900/50 bg-red-950/20 px-2.5 py-1.5">
+      {showOfflineList && (
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto lp-scroll rounded-lg border border-red-900/50 bg-red-950/20 px-2.5 py-1.5">
           <div className="font-mono text-[10px] font-medium uppercase tracking-wider text-red-300">
             Offline Services
           </div>
@@ -291,18 +421,21 @@ export function IntegrationCardBody({
   availableIntegrations = [],
   openInNewTab = true,
 }) {
+  const { w, effectiveH, isTightRow, frameless, transparentBg } = getCardDensity(card);
   const intId = Number(card.config?.integrationId);
   const meta = availableIntegrations.find((a) => Number(a.id) === intId) || null;
   const result = integrations?.[String(intId)] || null;
 
   if (!meta) {
     return (
-      <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
-        Integration unavailable or disabled under{' '}
-        <Link href="/settings?tab=dashboard" className="text-zinc-300 underline">
-          Settings → Integrations
-        </Link>
-        .
+      <div className="flex h-full items-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
+        <span>
+          Integration unavailable or disabled under{' '}
+          <Link href="/settings?tab=dashboard" className="text-zinc-300 underline">
+            Settings → Integrations
+          </Link>
+          .
+        </span>
       </div>
     );
   }
@@ -325,59 +458,73 @@ export function IntegrationCardBody({
   }
 
   const layout = card.config?.layout === 'list' ? 'list' : 'grid';
-  const metricColsClass =
-    card.col_span <= 2
-      ? 'grid-cols-1'
-      : metrics.length === 3 || card.col_span >= 6
-        ? 'grid-cols-3'
-        : 'grid-cols-2';
+  const showMetaBar = !isTightRow;
+  const scaleKey = getTileScaleKey(w, effectiveH - (showMetaBar ? 0.35 : 0), metrics.length, isTightRow);
+  const scale = TILE_SCALE_STYLES[scaleKey];
+  const metricColsClass = pickAutoGridCols(w, effectiveH, metrics.length);
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <AppIcon icon={icon} name={meta.title} size="sm" scale={0.75} variant="soft" />
-          <div className="min-w-0">
-            <div className="truncate text-xs font-medium text-zinc-200">
-              {meta.title}
-            </div>
-            <div className="truncate font-mono text-[10px] text-zinc-500">
-              {meta.providerName}
+    <div className="flex h-full flex-col gap-1.5">
+      {showMetaBar && (
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <AppIcon
+              icon={icon}
+              name={meta.title}
+              size="sm"
+              scale={0.7}
+              variant="soft"
+            />
+            <div className="min-w-0">
+              <div className="truncate text-xs font-medium text-zinc-200">
+                {meta.title}
+              </div>
+              {w >= 3 && (
+                <div className="truncate font-mono text-[10px] text-zinc-500">
+                  {meta.providerName}
+                </div>
+              )}
             </div>
           </div>
-        </div>
 
-        {meta.linked_app_url && /^https?:\/\//i.test(meta.linked_app_url) && (
-          <a
-            href={meta.linked_app_url}
-            target={openInNewTab ? '_blank' : '_self'}
-            rel={openInNewTab ? 'noopener noreferrer' : undefined}
-            className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
-          >
-            Open
-            <ExternalLinkIcon className="h-2.5 w-2.5" />
-          </a>
-        )}
-      </div>
+          {meta.linked_app_url && /^https?:\/\//i.test(meta.linked_app_url) && (
+            <a
+              href={meta.linked_app_url}
+              target={openInNewTab ? '_blank' : '_self'}
+              rel={openInNewTab ? 'noopener noreferrer' : undefined}
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-800 bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+            >
+              Open
+              <ExternalLinkIcon className="h-2.5 w-2.5" />
+            </a>
+          )}
+        </div>
+      )}
 
       {result && !result.ok ? (
         <div className="rounded-lg border border-red-900/60 bg-red-950/30 px-2.5 py-1.5 text-[11px] text-red-200">
           {result.error || 'Failed to fetch metrics.'}
         </div>
       ) : !result ? (
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">
           Fetching metrics...
         </div>
       ) : metrics.length === 0 ? (
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">
           No visible metrics selected.
         </div>
       ) : layout === 'list' ? (
-        <div className="divide-y divide-zinc-800/70 rounded-lg border border-zinc-800/80 bg-zinc-950/70">
+        <div
+          className={`flex min-h-0 flex-1 flex-col justify-evenly divide-y divide-zinc-800/60 overflow-y-auto lp-scroll rounded-lg ${
+            frameless ? 'border-transparent bg-transparent' : 'border border-zinc-800/80 bg-zinc-950/70'
+          }`}
+        >
           {metrics.map((metric) => (
             <div
               key={metric.key}
-              className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs"
+              className={`flex items-center justify-between gap-2 ${
+                isTightRow ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-xs'
+              }`}
             >
               <span className="truncate text-zinc-400">{metric.label}</span>
               <span className="shrink-0 font-mono font-semibold tabular-nums text-zinc-100">
@@ -387,16 +534,24 @@ export function IntegrationCardBody({
           ))}
         </div>
       ) : (
-        <div className={`grid gap-1.5 ${metricColsClass}`}>
+        <div className={`grid flex-1 auto-rows-fr ${scale.gap} ${metricColsClass}`}>
           {metrics.map((metric) => (
             <div
               key={metric.key}
-              className="rounded-lg border border-zinc-800/80 bg-zinc-950/70 px-2.5 py-1.5"
+              className={`flex flex-col justify-center rounded-lg ${
+                frameless
+                  ? 'border border-transparent bg-transparent'
+                  : transparentBg
+                    ? 'border border-zinc-800/60 bg-zinc-950/35'
+                    : 'border border-zinc-800/80 bg-zinc-950/70'
+              } ${scale.pad}`}
             >
-              <div className="truncate text-[10px] text-zinc-400">
+              <div className={`truncate text-zinc-400 ${scale.label}`}>
                 {metric.label}
               </div>
-              <div className="truncate font-mono text-xs font-semibold tabular-nums text-zinc-100">
+              <div
+                className={`mt-0.5 truncate font-mono font-semibold tabular-nums text-zinc-100 ${scale.value}`}
+              >
                 {metric.value}
               </div>
             </div>
@@ -416,19 +571,11 @@ export function CustomMetricsCardBody({
   apps = [],
   openInNewTab = true,
 }) {
+  const { w, effectiveH, isTightRow, frameless, transparentBg } = getCardDensity(card);
   const cfg = card.config || {};
   const items = Array.isArray(cfg.items) ? cfg.items : [];
   const layout = cfg.layout || 'grid';
   const colSetting = cfg.columns || 'auto';
-  const gridColClass =
-    card.col_span <= 2 && colSetting === 'auto'
-      ? 'grid-cols-1'
-      : CUSTOM_METRIC_COL_CLASSES[colSetting] ||
-        (card.col_span >= 8
-          ? 'grid-cols-2 sm:grid-cols-4'
-          : card.col_span >= 4
-            ? 'grid-cols-2 sm:grid-cols-3'
-            : 'grid-cols-2');
 
   const linkedApp = cfg.linkedAppId
     ? apps.find((a) => Number(a.id) === Number(cfg.linkedAppId))
@@ -447,17 +594,31 @@ export function CustomMetricsCardBody({
     })
   );
 
+  const showTopStrip =
+    !isTightRow && Boolean(cfg.subtitle || cfg.icon || linkUrl);
+  const scaleKey =
+    layout === 'hero'
+      ? 'hero'
+      : getTileScaleKey(w, effectiveH - (showTopStrip ? 0.35 : 0), resolvedItems.length, isTightRow);
+  const scale = TILE_SCALE_STYLES[scaleKey];
+
+  const gridColClass =
+    colSetting && colSetting !== 'auto'
+      ? EXPLICIT_METRIC_COL_CLASSES[colSetting] ||
+        pickAutoGridCols(w, effectiveH, resolvedItems.length)
+      : pickAutoGridCols(w, effectiveH, resolvedItems.length);
+
   return (
-    <div className="space-y-2.5">
-      {(cfg.subtitle || cfg.icon || linkUrl) && (
-        <div className="flex items-center justify-between gap-2">
+    <div className="flex h-full flex-col gap-1.5">
+      {showTopStrip && (
+        <div className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             {cfg.icon && (
               <AppIcon
                 icon={cfg.icon}
                 name={card.title}
                 size="sm"
-                scale={0.75}
+                scale={0.7}
                 variant="soft"
               />
             )}
@@ -473,7 +634,7 @@ export function CustomMetricsCardBody({
               href={linkUrl}
               target={openInNewTab ? '_blank' : '_self'}
               rel={openInNewTab ? 'noopener noreferrer' : undefined}
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-zinc-800 bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
             >
               Open
               <ExternalLinkIcon className="h-2.5 w-2.5" />
@@ -483,11 +644,15 @@ export function CustomMetricsCardBody({
       )}
 
       {resolvedItems.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-zinc-800 bg-zinc-950/50 px-3 py-3 text-center text-xs text-zinc-500">
-          No metrics selected yet. Click Edit to pick metrics from any integration, telemetry, or health source.
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-zinc-800 bg-zinc-950/40 px-3 py-2 text-center text-xs text-zinc-500">
+          No metrics selected yet. Click Edit to pick metrics.
         </div>
       ) : layout === 'list' ? (
-        <div className="divide-y divide-zinc-800/70 rounded-lg border border-zinc-800/80 bg-zinc-950/70">
+        <div
+          className={`flex min-h-0 flex-1 flex-col justify-evenly divide-y divide-zinc-800/60 overflow-y-auto lp-scroll rounded-lg ${
+            frameless ? 'border-transparent bg-transparent' : 'border border-zinc-800/80 bg-zinc-950/70'
+          }`}
+        >
           {resolvedItems.map((m) => {
             const accentStyle =
               METRIC_ACCENTS[m.accent] || METRIC_ACCENTS.default;
@@ -495,7 +660,9 @@ export function CustomMetricsCardBody({
               <div
                 key={m.id}
                 title={m.error || undefined}
-                className="flex items-center justify-between gap-2 px-3 py-2"
+                className={`flex items-center justify-between gap-2 ${
+                  isTightRow ? 'px-2 py-1' : 'px-3 py-1.5'
+                }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <span
@@ -504,14 +671,18 @@ export function CustomMetricsCardBody({
                   <span className="truncate text-xs text-zinc-300">
                     {m.label}
                   </span>
-                  {m.showSource && m.sourceLabel && (
+                  {!isTightRow && m.showSource && m.sourceLabel && (
                     <span className="truncate rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[9px] text-zinc-500">
                       {m.sourceLabel}
                     </span>
                   )}
                 </div>
                 <span
-                  className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${
+                  className={`shrink-0 font-mono font-semibold tabular-nums ${
+                    scaleKey === 'hero' || scaleKey === 'spacious'
+                      ? 'text-sm'
+                      : 'text-xs'
+                  } ${
                     m.status === 'error' ? 'text-red-400' : accentStyle.valueClass
                   }`}
                 >
@@ -522,7 +693,7 @@ export function CustomMetricsCardBody({
           })}
         </div>
       ) : (
-        <div className={`grid gap-2 ${gridColClass}`}>
+        <div className={`grid flex-1 auto-rows-fr ${scale.gap} ${gridColClass}`}>
           {resolvedItems.map((m) => {
             const accentStyle =
               METRIC_ACCENTS[m.accent] || METRIC_ACCENTS.default;
@@ -530,24 +701,26 @@ export function CustomMetricsCardBody({
               <div
                 key={m.id}
                 title={m.error || undefined}
-                className={`rounded-lg border bg-zinc-950/70 ${
-                  layout === 'hero' ? 'px-3 py-2.5' : 'px-2.5 py-1.5'
-                } ${accentStyle.borderClass}`}
+                className={`flex flex-col justify-center rounded-lg ${
+                  frameless
+                    ? 'border border-transparent bg-transparent'
+                    : transparentBg
+                      ? `border ${accentStyle.borderClass} bg-zinc-950/35`
+                      : `border ${accentStyle.borderClass} bg-zinc-950/70`
+                } ${scale.pad}`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="truncate text-[10px] text-zinc-400">
+                <div className="flex items-center justify-between gap-1">
+                  <span className={`truncate text-zinc-400 ${scale.label}`}>
                     {m.label}
                   </span>
-                  {m.showSource && m.sourceLabel && (
-                    <span className="max-w-[55%] truncate font-mono text-[9px] text-zinc-500">
+                  {!isTightRow && w >= 2 && m.showSource && m.sourceLabel && (
+                    <span className="max-w-[50%] truncate font-mono text-[9px] text-zinc-500">
                       {m.sourceLabel}
                     </span>
                   )}
                 </div>
                 <div
-                  className={`mt-0.5 truncate font-mono font-semibold tabular-nums ${
-                    layout === 'hero' ? 'text-base' : 'text-xs'
-                  } ${
+                  className={`mt-0.5 truncate font-mono font-semibold tabular-nums ${scale.value} ${
                     m.status === 'error' ? 'text-red-400' : accentStyle.valueClass
                   }`}
                 >
@@ -568,41 +741,63 @@ export function PortalAppCardBody({
   healthMap = {},
   openInNewTab = true,
 }) {
+  const { w, h, hasHeader, effectiveH, frameless, transparentBg } = getCardDensity(card);
   const appId = Number(card.config?.appId);
   const app = apps.find((a) => Number(a.id) === appId) || null;
 
   if (!app) {
     return (
-      <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
-        App unavailable or disabled. Pick another app in Edit.
+      <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2 py-2 text-center text-[11px] text-zinc-500">
+        Select app in Edit
       </div>
     );
   }
 
   const styleMode = card.config?.style === 'banner' ? 'banner' : 'tile';
-  const isCompactTile =
-    styleMode === 'tile' && card.col_span <= 1 && card.row_span <= 1;
+  const minDim = Math.min(w, effectiveH);
+  const isTiny1x1 = w <= 1 && h <= 1;
   const health = app.has_health_check ? healthMap?.[app.id] : null;
+
+  const iconScale =
+    styleMode === 'banner'
+      ? minDim >= 2
+        ? 1.1
+        : 0.85
+      : isTiny1x1
+        ? hasHeader
+          ? 0.72
+          : 0.9
+        : minDim >= 3
+          ? 1.75
+          : minDim >= 2
+            ? 1.35
+            : 1;
 
   return (
     <a
       href={app.url}
       target={openInNewTab ? '_blank' : '_self'}
       rel={openInNewTab ? 'noopener noreferrer' : undefined}
-      className={`group flex h-full rounded-xl border border-zinc-800/70 bg-zinc-950/60 transition hover:border-zinc-700 hover:bg-zinc-900/90 ${
+      className={`group flex h-full w-full rounded-xl transition ${
+        frameless
+          ? 'border border-transparent bg-transparent hover:bg-zinc-900/35'
+          : transparentBg
+            ? 'border border-zinc-800/50 bg-zinc-950/25 hover:border-zinc-700/70 hover:bg-zinc-900/45'
+            : 'border border-zinc-800/70 bg-zinc-950/60 hover:border-zinc-700 hover:bg-zinc-900/90'
+      } ${
         styleMode === 'banner'
-          ? 'items-center gap-3 p-2.5'
-          : isCompactTile
-            ? 'flex-col items-center justify-center p-1.5 text-center'
-            : 'flex-col items-center justify-center p-2.5 text-center'
+          ? 'items-center gap-3 px-3 py-2'
+          : isTiny1x1
+            ? 'flex-col items-center justify-center p-1 text-center'
+            : 'flex-col items-center justify-center p-3 text-center'
       }`}
     >
       <div className="relative shrink-0">
         <AppIcon
           icon={app.icon}
           name={app.name}
-          size="sm"
-          scale={styleMode === 'banner' ? 0.9 : isCompactTile ? 0.85 : 1}
+          size={minDim >= 2 && styleMode !== 'banner' ? 'md' : 'sm'}
+          scale={iconScale}
         />
         {health && (
           <span className="absolute -right-1 -top-1 rounded-full bg-zinc-950 p-0.5">
@@ -611,15 +806,31 @@ export function PortalAppCardBody({
         )}
       </div>
 
-      <div className={styleMode === 'banner' ? 'min-w-0 flex-1' : 'mt-1 w-full min-w-0'}>
-        <div className="truncate text-[11px] font-semibold text-zinc-100 group-hover:text-white">
+      <div
+        className={
+          styleMode === 'banner'
+            ? 'min-w-0 flex-1'
+            : `${isTiny1x1 ? 'mt-0.5' : 'mt-1.5'} w-full min-w-0`
+        }
+      >
+        <div
+          className={`truncate font-semibold text-zinc-100 group-hover:text-white ${
+            minDim >= 3
+              ? 'text-base'
+              : minDim >= 2
+                ? 'text-sm'
+                : isTiny1x1
+                  ? 'text-[10px]'
+                  : 'text-xs'
+          }`}
+        >
           {app.name}
         </div>
         {styleMode === 'banner' && app.description ? (
           <div className="truncate text-[11px] text-zinc-500">
             {app.description}
           </div>
-        ) : !isCompactTile ? (
+        ) : !isTiny1x1 ? (
           <div className="truncate font-mono text-[10px] text-zinc-500">
             {app.category}
           </div>
@@ -635,6 +846,7 @@ export function PortalGroupCardBody({
   healthMap = {},
   openInNewTab = true,
 }) {
+  const { w, effectiveH, isTightRow, frameless, transparentBg } = getCardDensity(card);
   const cfg = card.config || {};
   const mode = cfg.mode || 'category';
   let selected = [];
@@ -655,31 +867,48 @@ export function PortalGroupCardBody({
     );
   }
 
-  const autoPortalColClass =
-    card.col_span <= 2
-      ? 'grid-cols-1'
-      : card.col_span <= 4
-        ? 'grid-cols-2'
-        : card.col_span <= 7
-          ? 'grid-cols-2 sm:grid-cols-3'
-          : 'grid-cols-2 sm:grid-cols-4';
-  const colClass =
-    cfg.columns && cfg.columns !== 'auto'
-      ? PORTAL_GROUP_COL_CLASSES[String(cfg.columns)] || autoPortalColClass
-      : autoPortalColClass;
-  const compact = cfg.iconSize === 'sm';
-  const showDescriptions = Boolean(cfg.showDescriptions);
-
   if (selected.length === 0) {
     return (
-      <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
+      <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
         No matching apps found. Adjust the category or app selection in Edit.
       </div>
     );
   }
 
+  const autoCols =
+    w <= 2
+      ? 'grid-cols-1'
+      : w <= 4
+        ? selected.length === 1
+          ? 'grid-cols-1'
+          : 'grid-cols-2'
+        : w <= 7
+          ? selected.length <= 2
+            ? 'grid-cols-2'
+            : 'grid-cols-2 sm:grid-cols-3'
+          : selected.length <= 3
+            ? 'grid-cols-3'
+            : 'grid-cols-2 sm:grid-cols-4';
+  const colClass =
+    cfg.columns && cfg.columns !== 'auto'
+      ? PORTAL_GROUP_COL_CLASSES[String(cfg.columns)] || autoCols
+      : autoCols;
+
+  const estCols =
+    w <= 2 ? 1 : w <= 4 ? 2 : w <= 7 ? 3 : 4;
+  const estRows = Math.ceil(selected.length / estCols);
+  const fitsWithoutScroll = estRows <= Math.max(1, Math.floor(effectiveH));
+
+  const compact = cfg.iconSize === 'sm' || isTightRow;
+  const iconScale = compact ? 0.75 : fitsWithoutScroll && effectiveH >= 3 ? 1.1 : 0.95;
+  const showDescriptions = Boolean(cfg.showDescriptions) && !isTightRow;
+
   return (
-    <div className={`grid gap-2 ${colClass}`}>
+    <div
+      className={`grid min-h-0 flex-1 gap-1.5 overflow-y-auto lp-scroll ${
+        fitsWithoutScroll ? 'auto-rows-fr h-full' : 'content-start'
+      } ${colClass}`}
+    >
       {selected.map((app) => {
         const health = app.has_health_check ? healthMap?.[app.id] : null;
         return (
@@ -688,14 +917,20 @@ export function PortalGroupCardBody({
             href={app.url}
             target={openInNewTab ? '_blank' : '_self'}
             rel={openInNewTab ? 'noopener noreferrer' : undefined}
-            className="group flex items-center gap-2.5 rounded-xl border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-2 transition hover:border-zinc-700 hover:bg-zinc-900"
+            className={`group flex items-center gap-2.5 rounded-xl transition ${
+              frameless
+                ? 'border border-transparent bg-transparent hover:bg-zinc-900/40'
+                : transparentBg
+                  ? 'border border-zinc-800/50 bg-zinc-950/30 hover:border-zinc-700/80 hover:bg-zinc-900/50'
+                  : 'border border-zinc-800/80 bg-zinc-950/60 hover:border-zinc-700 hover:bg-zinc-900'
+            } ${compact ? 'px-2 py-1.5' : 'px-2.5 py-2'}`}
           >
             <div className="relative shrink-0">
               <AppIcon
                 icon={app.icon}
                 name={app.name}
                 size="sm"
-                scale={compact ? 0.8 : 0.95}
+                scale={iconScale}
               />
               {health && (
                 <span className="absolute -right-1 -top-1 rounded-full bg-zinc-950 p-0.5">
@@ -725,6 +960,7 @@ export function BookmarksCardBody({
   bookmarks = [],
   openInNewTab = true,
 }) {
+  const { w, isTightRow, frameless, transparentBg } = getCardDensity(card);
   const cfg = card.config || {};
   const mode = cfg.mode || 'all';
   const maxItems = Math.max(1, Math.min(40, Number(cfg.maxItems) || 10));
@@ -742,82 +978,112 @@ export function BookmarksCardBody({
 
   const sliced = items.slice(0, maxItems);
   const layout = cfg.layout === 'grid' ? 'grid' : 'list';
-  const showUrl = cfg.showUrl !== false;
+  const showUrl = cfg.showUrl !== false && w >= 3;
+  const gridColClass =
+    w >= 8
+      ? 'grid-cols-2 sm:grid-cols-4'
+      : w >= 4
+        ? 'grid-cols-2 sm:grid-cols-3'
+        : w >= 2
+          ? 'grid-cols-2'
+          : 'grid-cols-1';
 
   return (
-    <div className="space-y-2">
-      {sliced.length === 0 ? (
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
-          No bookmarks match this filter.{' '}
-          <Link href="/bookmarks" className="text-zinc-300 underline">
-            Manage Bookmarks
-          </Link>
-        </div>
-      ) : layout === 'grid' ? (
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-          {sliced.map((bm) => (
-            <a
-              key={bm.id}
-              href={bm.url}
-              target={openInNewTab ? '_blank' : '_self'}
-              rel={openInNewTab ? 'noopener noreferrer' : undefined}
-              className="group flex items-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-2 transition hover:border-zinc-700 hover:bg-zinc-900"
-            >
-              <AppIcon
-                icon={bm.icon}
-                name={bm.title}
-                url={bm.url}
-                size="sm"
-                scale={0.75}
-                variant="soft"
-              />
-              <span className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
-                {bm.title}
-              </span>
-            </a>
-          ))}
-        </div>
-      ) : (
-        <div className="divide-y divide-zinc-800/70 rounded-lg border border-zinc-800/80 bg-zinc-950/60">
-          {sliced.map((bm) => (
-            <a
-              key={bm.id}
-              href={bm.url}
-              target={openInNewTab ? '_blank' : '_self'}
-              rel={openInNewTab ? 'noopener noreferrer' : undefined}
-              className="group flex items-center justify-between gap-2.5 px-2.5 py-1.5 transition hover:bg-zinc-900/70"
-            >
-              <div className="flex min-w-0 items-center gap-2">
+    <div className="flex h-full flex-col gap-1.5">
+      <div className="min-h-0 flex-1 overflow-y-auto lp-scroll">
+        {sliced.length === 0 ? (
+          <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
+            <span>
+              No bookmarks match this filter.{' '}
+              <Link href="/bookmarks" className="text-zinc-300 underline">
+                Manage Bookmarks
+              </Link>
+            </span>
+          </div>
+        ) : layout === 'grid' ? (
+          <div className={`grid gap-1.5 ${gridColClass}`}>
+            {sliced.map((bm) => (
+              <a
+                key={bm.id}
+                href={bm.url}
+                target={openInNewTab ? '_blank' : '_self'}
+                rel={openInNewTab ? 'noopener noreferrer' : undefined}
+                className={`group flex items-center gap-2 rounded-lg px-2.5 py-2 transition ${
+                  frameless
+                    ? 'border border-transparent bg-transparent hover:bg-zinc-900/40'
+                    : transparentBg
+                      ? 'border border-zinc-800/50 bg-zinc-950/30 hover:border-zinc-700 hover:bg-zinc-900/50'
+                      : 'border border-zinc-800/80 bg-zinc-950/60 hover:border-zinc-700 hover:bg-zinc-900'
+                }`}
+              >
                 <AppIcon
                   icon={bm.icon}
                   name={bm.title}
                   url={bm.url}
                   size="sm"
-                  scale={0.7}
+                  scale={0.75}
                   variant="soft"
                 />
                 <span className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
                   {bm.title}
                 </span>
-              </div>
-              {showUrl && (
-                <span className="max-w-[42%] shrink-0 truncate font-mono text-[10px] text-zinc-500">
-                  {String(bm.url || '').replace(/^https?:\/\//, '')}
-                </span>
-              )}
-            </a>
-          ))}
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div
+            className={`divide-y divide-zinc-800/60 rounded-lg ${
+              frameless
+                ? 'border border-transparent bg-transparent'
+                : transparentBg
+                  ? 'border border-zinc-800/60 bg-zinc-950/30'
+                  : 'border border-zinc-800/80 bg-zinc-950/60'
+            }`}
+          >
+            {sliced.map((bm) => (
+              <a
+                key={bm.id}
+                href={bm.url}
+                target={openInNewTab ? '_blank' : '_self'}
+                rel={openInNewTab ? 'noopener noreferrer' : undefined}
+                className={`group flex items-center justify-between gap-2 transition hover:bg-zinc-900/50 ${
+                  isTightRow ? 'px-2 py-1' : 'px-2.5 py-1.5'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <AppIcon
+                    icon={bm.icon}
+                    name={bm.title}
+                    url={bm.url}
+                    size="sm"
+                    scale={0.7}
+                    variant="soft"
+                  />
+                  <span className="truncate text-xs font-medium text-zinc-200 group-hover:text-white">
+                    {bm.title}
+                  </span>
+                </div>
+                {showUrl && (
+                  <span className="max-w-[42%] shrink-0 truncate font-mono text-[10px] text-zinc-500">
+                    {String(bm.url || '').replace(/^https?:\/\//, '')}
+                  </span>
+                )}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {!isTightRow && (
+        <div className="flex shrink-0 items-center justify-between text-[10px] text-zinc-500">
+          <span>
+            Showing {sliced.length} of {items.length}
+          </span>
+          <Link href="/bookmarks" className="font-mono hover:text-zinc-300">
+            Open Bookmarks →
+          </Link>
         </div>
       )}
-
-      <div className="flex items-center justify-between text-[10px] text-zinc-500">
-        <span>
-          Showing {sliced.length} of {items.length}
-        </span>
-        <Link href="/bookmarks" className="font-mono hover:text-zinc-300">
-          Open Bookmarks →
-        </Link>
-      </div>
     </div>
   );
 }
@@ -829,11 +1095,12 @@ export function RssCardBody({
   onRefreshRss,
   rssRefreshing = false,
 }) {
+  const { w, h, isTightRow, frameless, transparentBg } = getCardDensity(card);
   const cfg = card.config || {};
   const mode = cfg.mode || 'all';
   const maxItems = Math.max(1, Math.min(30, Number(cfg.maxItems) || 6));
-  const showImages = cfg.showImages !== false;
-  const showSummary = cfg.showSummary !== false;
+  const showImages = cfg.showImages !== false && !isTightRow && w >= 2;
+  const showSummary = cfg.showSummary !== false && !isTightRow && h >= 2;
 
   const savedSet = new Set(rss.savedKeys || []);
   const feedsById = new Map((rss.feeds || []).map((f) => [Number(f.id), f]));
@@ -859,104 +1126,124 @@ export function RssCardBody({
   }
 
   const sliced = list.slice(0, maxItems);
+  const useTwoCols = w >= 8 && h >= 3 && sliced.length >= 2;
 
   return (
-    <div className="space-y-2">
-      {sliced.length === 0 ? (
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-3 text-xs text-zinc-500">
-          No RSS articles available for this view.{' '}
-          <Link href="/rss" className="text-zinc-300 underline">
-            Configure RSS feeds
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {sliced.map((article) => {
-            const isSaved = mode === 'saved' || savedSet.has(article.dedupe_key);
-            const feedMeta = feedsById.get(Number(article.feed_id));
-            const sourceName =
-              article.source_name || feedMeta?.title || 'Feed';
+    <div className="flex h-full flex-col gap-1.5">
+      <div className="min-h-0 flex-1 overflow-y-auto lp-scroll">
+        {sliced.length === 0 ? (
+          <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-3 text-xs text-zinc-500">
+            <span>
+              No RSS articles available for this view.{' '}
+              <Link href="/rss" className="text-zinc-300 underline">
+                Configure RSS feeds
+              </Link>
+            </span>
+          </div>
+        ) : (
+          <div
+            className={
+              useTwoCols
+                ? 'grid grid-cols-1 gap-2 sm:grid-cols-2'
+                : 'space-y-1.5'
+            }
+          >
+            {sliced.map((article) => {
+              const isSaved = mode === 'saved' || savedSet.has(article.dedupe_key);
+              const feedMeta = feedsById.get(Number(article.feed_id));
+              const sourceName =
+                article.source_name || feedMeta?.title || 'Feed';
 
-            return (
-              <div
-                key={article.dedupe_key || article.id}
-                className="group flex items-start gap-2.5 rounded-lg border border-zinc-800/80 bg-zinc-950/65 p-2 transition hover:border-zinc-700"
-              >
-                {showImages && article.image_url && (
-                  <img
-                    src={article.image_url}
-                    alt=""
-                    loading="lazy"
-                    className="h-14 w-16 shrink-0 rounded-md object-cover bg-zinc-900"
-                  />
-                )}
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <a
-                      href={article.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="line-clamp-2 text-xs font-medium leading-snug text-zinc-100 hover:underline"
-                    >
-                      {article.title}
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => onToggleSave?.(article)}
-                      title={isSaved ? 'Remove from Saved' : 'Save article'}
-                      className={`shrink-0 cursor-pointer rounded p-1 transition ${
-                        isSaved
-                          ? 'text-amber-300 hover:bg-zinc-800'
-                          : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200'
-                      }`}
-                    >
-                      <BookmarkIcon className="h-3.5 w-3.5" filled={isSaved} />
-                    </button>
-                  </div>
-
-                  {showSummary && article.summary && (
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-400">
-                      {article.summary}
-                    </p>
+              return (
+                <div
+                  key={article.dedupe_key || article.id}
+                  className={`group flex items-start gap-2.5 rounded-lg transition ${
+                    frameless
+                      ? 'border border-transparent bg-transparent hover:bg-zinc-900/35'
+                      : transparentBg
+                        ? 'border border-zinc-800/50 bg-zinc-950/30 hover:border-zinc-700'
+                        : 'border border-zinc-800/80 bg-zinc-950/65 hover:border-zinc-700'
+                  } ${isTightRow ? 'p-1.5' : 'p-2'}`}
+                >
+                  {showImages && article.image_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={article.image_url}
+                      alt=""
+                      loading="lazy"
+                      className="h-14 w-16 shrink-0 rounded-md bg-zinc-900 object-cover"
+                    />
                   )}
 
-                  <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-zinc-500">
-                    <span className="truncate">{sourceName}</span>
-                    {article.published_at && (
-                      <>
-                        <span>·</span>
-                        <span className="shrink-0">
-                          {formatRelativeTime(article.published_at)}
-                        </span>
-                      </>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <a
+                        href={article.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="line-clamp-2 text-xs font-medium leading-snug text-zinc-100 hover:underline"
+                      >
+                        {article.title}
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() => onToggleSave?.(article)}
+                        title={isSaved ? 'Remove from Saved' : 'Save article'}
+                        className={`shrink-0 cursor-pointer rounded p-1 transition ${
+                          isSaved
+                            ? 'text-amber-300 hover:bg-zinc-800'
+                            : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200'
+                        }`}
+                      >
+                        <BookmarkIcon className="h-3.5 w-3.5" filled={isSaved} />
+                      </button>
+                    </div>
+
+                    {showSummary && article.summary && (
+                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-400">
+                        {article.summary}
+                      </p>
                     )}
+
+                    <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-zinc-500">
+                      <span className="truncate">{sourceName}</span>
+                      {article.published_at && (
+                        <>
+                          <span>·</span>
+                          <span className="shrink-0">
+                            {formatRelativeTime(article.published_at)}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {!isTightRow && (
+        <div className="flex shrink-0 items-center justify-between pt-0.5 text-[10px] text-zinc-500">
+          <button
+            type="button"
+            onClick={() => onRefreshRss?.(cfg)}
+            disabled={rssRefreshing}
+            className="inline-flex cursor-pointer items-center gap-1 font-mono text-zinc-400 hover:text-zinc-200 disabled:opacity-50"
+          >
+            <RefreshIcon
+              className={`h-3 w-3 ${rssRefreshing ? 'animate-spin' : ''}`}
+            />
+            {rssRefreshing ? 'Syncing...' : 'Sync feeds'}
+          </button>
+
+          <Link href="/rss" className="font-mono hover:text-zinc-300">
+            Open RSS →
+          </Link>
         </div>
       )}
-
-      <div className="flex items-center justify-between pt-0.5 text-[10px] text-zinc-500">
-        <button
-          type="button"
-          onClick={() => onRefreshRss?.(cfg)}
-          disabled={rssRefreshing}
-          className="inline-flex cursor-pointer items-center gap-1 font-mono text-zinc-400 hover:text-zinc-200 disabled:opacity-50"
-        >
-          <RefreshIcon
-            className={`h-3 w-3 ${rssRefreshing ? 'animate-spin' : ''}`}
-          />
-          {rssRefreshing ? 'Syncing...' : 'Sync feeds'}
-        </button>
-
-        <Link href="/rss" className="font-mono hover:text-zinc-300">
-          Open RSS →
-        </Link>
-      </div>
     </div>
   );
 }

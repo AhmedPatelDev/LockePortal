@@ -1410,6 +1410,95 @@ export default function WidgetModal({
                   )}
                 </div>
               </div>
+
+              {/* Card Chrome / Appearance */}
+              <div className="space-y-3 border-t border-zinc-800 pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-300">
+                      Card Appearance
+                    </label>
+                    <p className="mt-0.5 text-[11px] text-zinc-500">
+                      Hide the header bar, border outline, or background for a clean frameless look.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const isFrameless =
+                        Boolean(config.hideHeader) &&
+                        Boolean(config.hideBorder) &&
+                        Boolean(config.transparentBg);
+                      setConfig((p) => ({
+                        ...p,
+                        hideHeader: !isFrameless,
+                        hideBorder: !isFrameless,
+                        transparentBg: !isFrameless,
+                      }));
+                    }}
+                    className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                      config.hideHeader &&
+                      config.hideBorder &&
+                      config.transparentBg
+                        ? 'border-sky-500/60 bg-sky-950/40 text-sky-200'
+                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700'
+                    }`}
+                  >
+                    {config.hideHeader &&
+                    config.hideBorder &&
+                    config.transparentBg
+                      ? 'Frameless Active'
+                      : 'Set Frameless'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.hideHeader)}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          hideHeader: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-zinc-200"
+                    />
+                    Hide header &amp; title bar
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.hideBorder)}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          hideBorder: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-zinc-200"
+                    />
+                    Hide outline / border
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.transparentBg)}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          transparentBg: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-zinc-200"
+                    />
+                    Transparent background
+                  </label>
+                </div>
+              </div>
             </div>
 
             {/* Footer */}

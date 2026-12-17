@@ -931,3 +931,63 @@ html[data-theme="vaporwave"] .lp-card:hover {
     -3px -3px 20px -3px rgba(255, 113, 206, 0.52),
     3px 3px 20px -3px rgba(1, 205, 254, 0.55);
 }
+
+/* ==========================================================================
+   Sleek Translucent Custom Scrollbar & Frameless Dashboard Widget Utilities
+   ========================================================================== */
+
+.lp-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(161, 161, 170, 0.25) transparent;
+}
+
+.lp-scroll:hover {
+  scrollbar-color: rgba(161, 161, 170, 0.5) transparent;
+}
+
+.lp-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.lp-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lp-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(161, 161, 170, 0.22);
+  border-radius: 9999px;
+}
+
+.lp-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(161, 161, 170, 0.48);
+}
+
+html[data-theme="light"] .lp-scroll,
+html[data-theme="paper"] .lp-scroll,
+html[data-theme="catppuccin-latte"] .lp-scroll {
+  scrollbar-color: rgba(63, 63, 70, 0.24) transparent;
+}
+
+html[data-theme="light"] .lp-scroll::-webkit-scrollbar-thumb,
+html[data-theme="paper"] .lp-scroll::-webkit-scrollbar-thumb,
+html[data-theme="catppuccin-latte"] .lp-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(63, 63, 70, 0.22);
+}
+
+html[data-theme="light"] .lp-scroll:hover::-webkit-scrollbar-thumb,
+html[data-theme="paper"] .lp-scroll:hover::-webkit-scrollbar-thumb,
+html[data-theme="catppuccin-latte"] .lp-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(63, 63, 70, 0.46);
+}
+
+html[data-theme] .lp-borderless {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-theme] .lp-transparent {
+  background-color: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+}

@@ -131,6 +131,7 @@ export function UserAppearancePanel({
   prefs,
   onChange,
   isAdmin = false,
+  tabLabels = {},
   advancedMode = false,
   onToggleAdvanced,
 }) {
@@ -146,6 +147,25 @@ export function UserAppearancePanel({
   const cardSize = prefs.card_size || 'icon';
   const cardGap = Number(prefs.card_gap) || 10;
   const gridMargin = prefs.grid_margin || 'md';
+  const tabGridMargins =
+    prefs.tab_grid_margins && typeof prefs.tab_grid_margins === 'object'
+      ? prefs.tab_grid_margins
+      : {};
+  const globalMarginMeta =
+    GRID_MARGIN_OPTIONS.find((o) => o.id === gridMargin) || GRID_MARGIN_OPTIONS[2];
+  const accessibleTabs = [
+    { id: 'bookmarks', label: (tabLabels?.bookmarks || '').trim() || 'Bookmarks' },
+    { id: 'portal', label: (tabLabels?.portal || '').trim() || 'Portal' },
+    { id: 'rss', label: (tabLabels?.rss || '').trim() || 'RSS' },
+    ...(isAdmin
+      ? [
+          {
+            id: 'dashboard',
+            label: (tabLabels?.dashboard || '').trim() || 'Dashboard',
+          },
+        ]
+      : []),
+  ];
   const compact = prefs.card_density === 'compact';
   const uiScale = Number(prefs.ui_scale) || 1;
   const textScale = Number(prefs.text_scale) || 1;
@@ -840,6 +860,68 @@ export function UserAppearancePanel({
               </button>
             );
           })}
+        </div>
+
+        {/* Per-Tab Margin Overrides */}
+        <div className="mt-5 border-t border-zinc-800/80 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-semibold text-zinc-200">
+                Per-Tab Overrides
+              </h4>
+              <p className="mt-0.5 text-[11px] text-zinc-500">
+                Optionally use a different width on specific tabs (for example, Full Width on Dashboard).
+              </p>
+            </div>
+            {Object.keys(tabGridMargins).length > 0 && (
+              <button
+                type="button"
+                onClick={() => onChange({ tab_grid_margins: {} })}
+                className="cursor-pointer rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+              >
+                Reset overrides
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {accessibleTabs.map((tab) => {
+              const overrideVal = tabGridMargins[tab.id] || '';
+              return (
+                <div
+                  key={tab.id}
+                  className="rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3"
+                >
+                  <label className="block text-xs font-medium text-zinc-200">
+                    {tab.label}
+                  </label>
+                  <select
+                    value={overrideVal}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const next = { ...tabGridMargins };
+                      if (!val) {
+                        delete next[tab.id];
+                      } else {
+                        next[tab.id] = val;
+                      }
+                      onChange({ tab_grid_margins: next });
+                    }}
+                    className="mt-1.5 w-full rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                  >
+                    <option value="">
+                      Inherit ({globalMarginMeta.label})
+                    </option>
+                    {GRID_MARGIN_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
 

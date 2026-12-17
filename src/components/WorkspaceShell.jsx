@@ -5,7 +5,10 @@ import ParticleBackground from '@/components/ParticleBackground';
 import PrimaryTabs from '@/components/PrimaryTabs';
 import ProfileMenu from '@/components/ProfileMenu';
 import TopUtilityBar from '@/components/TopUtilityBar';
-import { getContainerWidthClass } from '@/lib/layout';
+import {
+  getContainerWidthClass,
+  resolveContainerMargin,
+} from '@/lib/layout';
 
 export default function WorkspaceShell({
   session,
@@ -33,7 +36,7 @@ export default function WorkspaceShell({
     document.documentElement.dataset.theme = preferences?.theme || 'dark';
   }, [preferences?.theme]);
 
-  const gridMargin = preferences?.grid_margin || 'md';
+  const gridMargin = resolveContainerMargin(preferences, activeTab);
   const uiScale = Number(preferences?.ui_scale) || 1;
 
   return (

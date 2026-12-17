@@ -18,7 +18,11 @@ import {
   clampRowSpan,
   findFirstFreeSlot,
 } from '@/lib/dashboard';
-import { VALID_CARD_SIZES, VALID_GRID_MARGINS } from '@/lib/layout';
+import {
+  TAB_MARGIN_IDS,
+  VALID_CARD_SIZES,
+  VALID_GRID_MARGINS,
+} from '@/lib/layout';
 import { VALID_THEME_IDS } from '@/lib/themes';
 
 export const DEFAULT_OIDC_SCOPES = 'openid profile email groups';
@@ -35,6 +39,7 @@ export const DEFAULT_USER_PREFERENCES = {
   card_size: 'icon',
   card_gap: 10,
   grid_margin: 'md',
+  tab_grid_margins: {},
   show_descriptions: true,
   show_health_dots: true,
   ui_scale: 1,
@@ -884,6 +889,18 @@ export function normalizeUserPreferences(raw = {}) {
     grid_margin: VALID_GRID_MARGINS.has(src.grid_margin)
       ? src.grid_margin
       : DEFAULT_USER_PREFERENCES.grid_margin,
+    tab_grid_margins: (() => {
+      const out = {};
+      if (src.tab_grid_margins && typeof src.tab_grid_margins === 'object') {
+        for (const tabId of TAB_MARGIN_IDS) {
+          const val = src.tab_grid_margins[tabId];
+          if (typeof val === 'string' && VALID_GRID_MARGINS.has(val)) {
+            out[tabId] = val;
+          }
+        }
+      }
+      return out;
+    })(),
     show_descriptions:
       typeof src.show_descriptions === 'boolean'
         ? src.show_descriptions

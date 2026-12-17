@@ -30,7 +30,7 @@ export const GRID_MARGIN_OPTIONS = [
     id: 'none',
     label: 'Full Width',
     desc: 'Minimal edge margin',
-    containerClass: 'max-w-none px-4 sm:px-8',
+    containerClass: 'max-w-none px-2 sm:px-4',
     barWidth: 'w-full',
   },
   {
@@ -64,6 +64,19 @@ export const GRID_MARGIN_OPTIONS = [
 ];
 
 export const VALID_GRID_MARGINS = new Set(GRID_MARGIN_OPTIONS.map((o) => o.id));
+
+export const TAB_MARGIN_IDS = ['bookmarks', 'portal', 'rss', 'dashboard'];
+
+export function resolveContainerMargin(prefs = {}, activeTab = 'portal') {
+  const overrides =
+    prefs?.tab_grid_margins && typeof prefs.tab_grid_margins === 'object'
+      ? prefs.tab_grid_margins
+      : null;
+  if (overrides && typeof overrides[activeTab] === 'string' && VALID_GRID_MARGINS.has(overrides[activeTab])) {
+    return overrides[activeTab];
+  }
+  return VALID_GRID_MARGINS.has(prefs?.grid_margin) ? prefs.grid_margin : 'md';
+}
 
 export function getContainerWidthClass(margin = 'md') {
   const match = GRID_MARGIN_OPTIONS.find((opt) => opt.id === margin);

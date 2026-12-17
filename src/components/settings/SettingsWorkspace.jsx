@@ -382,6 +382,7 @@ export default function SettingsWorkspace({
                 prefs={draftPrefs}
                 onChange={updateDraftPrefs}
                 isAdmin={isAdmin}
+                tabLabels={tabLabels}
                 advancedMode={advancedMode}
                 onToggleAdvanced={() => handleSetMode(!advancedMode)}
               />
