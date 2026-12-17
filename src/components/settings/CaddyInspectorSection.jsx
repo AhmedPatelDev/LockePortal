@@ -2,22 +2,117 @@
 
 import { useMemo, useState } from 'react';
 import {
-  Blocks,
-  Braces,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  FileCode2,
-  Lock,
-  Route,
-  Search,
-} from 'lucide-react';
-import {
   compileCaddyfilePreview,
   parseCaddyfile,
   parseManagedRouteSummary,
 } from '@/lib/caddyParser';
+
+function IconSvg({ className, children }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      {children}
+    </svg>
+  );
+}
+
+function Blocks({ className }) {
+  return (
+    <IconSvg className={className}>
+      <rect width="7" height="7" x="14" y="3" rx="1" />
+      <path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3" />
+    </IconSvg>
+  );
+}
+
+function Braces({ className }) {
+  return (
+    <IconSvg className={className}>
+      <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
+      <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
+    </IconSvg>
+  );
+}
+
+function Check({ className }) {
+  return (
+    <IconSvg className={className}>
+      <path d="M20 6 9 17l-5-5" />
+    </IconSvg>
+  );
+}
+
+function ChevronDown({ className }) {
+  return (
+    <IconSvg className={className}>
+      <path d="m6 9 6 6 6-6" />
+    </IconSvg>
+  );
+}
+
+function ChevronRight({ className }) {
+  return (
+    <IconSvg className={className}>
+      <path d="m9 18 6-6-6-6" />
+    </IconSvg>
+  );
+}
+
+function Copy({ className }) {
+  return (
+    <IconSvg className={className}>
+      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </IconSvg>
+  );
+}
+
+function FileCode2({ className }) {
+  return (
+    <IconSvg className={className}>
+      <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="m5 12-3 3 3 3" />
+      <path d="m9 18 3-3-3-3" />
+    </IconSvg>
+  );
+}
+
+function Lock({ className }) {
+  return (
+    <IconSvg className={className}>
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </IconSvg>
+  );
+}
+
+function Route({ className }) {
+  return (
+    <IconSvg className={className}>
+      <circle cx="6" cy="19" r="3" />
+      <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+      <circle cx="18" cy="5" r="3" />
+    </IconSvg>
+  );
+}
+
+function Search({ className }) {
+  return (
+    <IconSvg className={className}>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </IconSvg>
+  );
+}
 
 function CopyTextButton({ text, label = 'Copy' }) {
   const [copied, setCopied] = useState(false);
