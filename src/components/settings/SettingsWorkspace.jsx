@@ -62,7 +62,8 @@ const ADMIN_TABS = [
   {
     id: 'system',
     label: 'System',
-    subtitle: 'Browser tab icon, global search & weather defaults, and JSON backups',
+    subtitle:
+      'Browser tab icon, navigation tab names, global search & weather defaults, and JSON backups',
   },
 ];
 
@@ -75,6 +76,7 @@ export default function SettingsWorkspace({
   initialTab = 'general',
   initialMode = 'basic',
   initialPrefs = {},
+  tabLabels: initialTabLabels = {},
   callbackUrl = '',
   initialOidc = {},
   initialSystem = {},
@@ -102,6 +104,7 @@ export default function SettingsWorkspace({
   const [activeTab, setActiveTab] = useState(startingTab);
   const [advancedMode, setAdvancedMode] = useState(initialMode === 'advanced');
   const [adminVault, setAdminVault] = useState(initialAdminVault);
+  const [tabLabels, setTabLabels] = useState(initialTabLabels);
   const [adminData, setAdminData] = useState(() => ({
     initialOidc,
     initialSystem,
@@ -370,6 +373,7 @@ export default function SettingsWorkspace({
                 prefs={draftPrefs}
                 onChange={updateDraftPrefs}
                 isAdmin={isAdmin}
+                tabLabels={tabLabels}
               />
             )}
 
@@ -440,6 +444,19 @@ export default function SettingsWorkspace({
               <AdminSystemPanel
                 initialSystem={adminData.initialSystem || {}}
                 advancedMode={advancedMode}
+                onSystemUpdated={(nextSystem) => {
+                  if (!nextSystem) return;
+                  setAdminData((prev) => ({
+                    ...prev,
+                    initialSystem: nextSystem,
+                  }));
+                  setTabLabels({
+                    bookmarks: nextSystem.tab_label_bookmarks || 'Bookmarks',
+                    portal: nextSystem.tab_label_portal || 'Portal',
+                    rss: nextSystem.tab_label_rss || 'RSS',
+                    dashboard: nextSystem.tab_label_dashboard || 'Dashboard',
+                  });
+                }}
               />
             )}
           </div>

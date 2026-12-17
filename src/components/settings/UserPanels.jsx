@@ -11,7 +11,17 @@ import {
 import { SEARCH_ENGINE_OPTIONS } from '@/lib/search';
 import { THEME_TIERS, THEMES } from '@/lib/themes';
 
-export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
+export function UserGeneralPanel({
+  prefs,
+  onChange,
+  isAdmin,
+  tabLabels = {},
+}) {
+  const bookmarksLabel = (tabLabels?.bookmarks || '').trim() || 'Bookmarks';
+  const portalLabel = (tabLabels?.portal || '').trim() || 'Portal';
+  const rssLabel = (tabLabels?.rss || '').trim() || 'RSS';
+  const dashboardLabel = (tabLabels?.dashboard || '').trim() || 'Dashboard';
+
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
@@ -26,20 +36,20 @@ export function UserGeneralPanel({ prefs, onChange, isAdmin }) {
           {[
             {
               id: 'bookmarks',
-              label: 'Bookmarks',
+              label: bookmarksLabel,
               desc: 'Personal external links',
             },
-            { id: 'portal', label: 'Portal', desc: 'Self-hosted apps' },
+            { id: 'portal', label: portalLabel, desc: 'Self-hosted apps' },
             {
               id: 'rss',
-              label: 'RSS',
+              label: rssLabel,
               desc: 'Categorized news & feeds',
             },
             ...(isAdmin
               ? [
                   {
                     id: 'dashboard',
-                    label: 'Dashboard',
+                    label: dashboardLabel,
                     desc: 'Personal admin home & custom widgets',
                   },
                 ]

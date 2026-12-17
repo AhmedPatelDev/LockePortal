@@ -69,6 +69,7 @@ export default function WorkspaceShell({
           activeTab={activeTab}
           isAdmin={Boolean(session?.isAdmin)}
           uiScale={uiScale}
+          systemSettings={systemSettings}
         />
 
         <main className="mt-7">{children(preferences)}</main>

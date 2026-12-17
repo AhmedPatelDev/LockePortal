@@ -6,15 +6,35 @@ export default function PrimaryTabs({
   activeTab = 'portal',
   isAdmin = false,
   uiScale = 1,
+  systemSettings = {},
 }) {
   const numericScale = Number(uiScale) || 1;
 
   const tabs = [
-    { id: 'bookmarks', label: 'Bookmarks', href: '/bookmarks' },
-    { id: 'portal', label: 'Portal', href: '/portal' },
-    { id: 'rss', label: 'RSS', href: '/rss' },
+    {
+      id: 'bookmarks',
+      label: (systemSettings?.tab_label_bookmarks || '').trim() || 'Bookmarks',
+      href: '/bookmarks',
+    },
+    {
+      id: 'portal',
+      label: (systemSettings?.tab_label_portal || '').trim() || 'Portal',
+      href: '/portal',
+    },
+    {
+      id: 'rss',
+      label: (systemSettings?.tab_label_rss || '').trim() || 'RSS',
+      href: '/rss',
+    },
     ...(isAdmin
-      ? [{ id: 'dashboard', label: 'Dashboard', href: '/dashboard' }]
+      ? [
+          {
+            id: 'dashboard',
+            label:
+              (systemSettings?.tab_label_dashboard || '').trim() || 'Dashboard',
+            href: '/dashboard',
+          },
+        ]
       : []),
   ];
 

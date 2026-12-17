@@ -32,6 +32,7 @@ const SEARCH_PRESETS = [
 export default function AdminSystemPanel({
   initialSystem,
   advancedMode = false,
+  onSystemUpdated,
 }) {
   // Global search & weather state
   const [searchUrl, setSearchUrl] = useState(
@@ -77,6 +78,21 @@ export default function AdminSystemPanel({
   const [iconStatus, setIconStatus] = useState('');
   const [iconError, setIconError] = useState('');
 
+  // Navigation tab names state
+  const [tabBookmarks, setTabBookmarks] = useState(
+    initialSystem?.tab_label_bookmarks || 'Bookmarks'
+  );
+  const [tabPortal, setTabPortal] = useState(
+    initialSystem?.tab_label_portal || 'Portal'
+  );
+  const [tabRss, setTabRss] = useState(initialSystem?.tab_label_rss || 'RSS');
+  const [tabDashboard, setTabDashboard] = useState(
+    initialSystem?.tab_label_dashboard || 'Dashboard'
+  );
+  const [savingTabs, setSavingTabs] = useState(false);
+  const [tabsStatus, setTabsStatus] = useState('');
+  const [tabsError, setTabsError] = useState('');
+
   // Backup import state
   const [importing, setImporting] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
@@ -120,11 +136,73 @@ export default function AdminSystemPanel({
         return;
       }
       setSystemStatus('Search engine & weather defaults saved.');
+      if (data.system) {
+        onSystemUpdated?.(data.system);
+      }
     } catch {
       setSystemError('Network error saving system defaults.');
     } finally {
       setSavingSystem(false);
     }
+  }
+
+  async function saveTabLabelsPayload(nextLabels, statusMessage) {
+    setSavingTabs(true);
+    setTabsError('');
+    setTabsStatus('');
+    try {
+      const res = await fetch('/api/admin/system', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextLabels),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setTabsError(data.error || 'Failed to save navigation tab names.');
+        return;
+      }
+      if (data.system) {
+        setTabBookmarks(data.system.tab_label_bookmarks || 'Bookmarks');
+        setTabPortal(data.system.tab_label_portal || 'Portal');
+        setTabRss(data.system.tab_label_rss || 'RSS');
+        setTabDashboard(data.system.tab_label_dashboard || 'Dashboard');
+        onSystemUpdated?.(data.system);
+      }
+      setTabsStatus(statusMessage);
+    } catch {
+      setTabsError('Network error saving navigation tab names.');
+    } finally {
+      setSavingTabs(false);
+    }
+  }
+
+  async function handleSaveTabLabels(e) {
+    e.preventDefault();
+    await saveTabLabelsPayload(
+      {
+        tab_label_bookmarks: tabBookmarks.trim() || 'Bookmarks',
+        tab_label_portal: tabPortal.trim() || 'Portal',
+        tab_label_rss: tabRss.trim() || 'RSS',
+        tab_label_dashboard: tabDashboard.trim() || 'Dashboard',
+      },
+      'Navigation tab names saved.'
+    );
+  }
+
+  async function handleResetTabLabels() {
+    setTabBookmarks('Bookmarks');
+    setTabPortal('Portal');
+    setTabRss('RSS');
+    setTabDashboard('Dashboard');
+    await saveTabLabelsPayload(
+      {
+        tab_label_bookmarks: 'Bookmarks',
+        tab_label_portal: 'Portal',
+        tab_label_rss: 'RSS',
+        tab_label_dashboard: 'Dashboard',
+      },
+      'Navigation tab names reset to defaults.'
+    );
   }
 
   async function handleImportFile(e) {
@@ -395,6 +473,133 @@ export default function AdminSystemPanel({
           </button>
         </div>
       </div>
+
+      {/* Navigation Tab Names */}
+      <form
+        onSubmit={handleSaveTabLabels}
+        className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 space-y-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-100">
+              Navigation Tab Names
+            </h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Customize the primary top navigation tab headings across the workspace (defaults: Bookmarks, Portal, RSS, Dashboard).
+            </p>
+          </div>
+        </div>
+
+        {/* Live Tab Bar Preview */}
+        <div className="flex items-center justify-center gap-6 rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-3">
+          {[
+            tabBookmarks.trim() || 'Bookmarks',
+            tabPortal.trim() || 'Portal',
+            tabRss.trim() || 'RSS',
+            tabDashboard.trim() || 'Dashboard',
+          ].map((label, idx) => (
+            <span
+              key={idx}
+              className={`relative pb-1 text-xs font-medium ${
+                idx === 1 ? 'text-zinc-50' : 'text-zinc-500'
+              }`}
+            >
+              {label}
+              {idx === 1 && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-zinc-200" />
+              )}
+            </span>
+          ))}
+        </div>
+
+        {tabsError && (
+          <div className="rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-2.5 text-xs text-red-200">
+            {tabsError}
+          </div>
+        )}
+        {tabsStatus && (
+          <div className="rounded-xl border border-emerald-900/70 bg-emerald-950/30 px-4 py-2.5 text-xs text-emerald-200">
+            {tabsStatus}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Bookmarks Tab
+            </label>
+            <input
+              type="text"
+              value={tabBookmarks}
+              onChange={(e) => setTabBookmarks(e.target.value)}
+              placeholder="Bookmarks"
+              maxLength={32}
+              className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Portal Tab
+            </label>
+            <input
+              type="text"
+              value={tabPortal}
+              onChange={(e) => setTabPortal(e.target.value)}
+              placeholder="Portal"
+              maxLength={32}
+              className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              RSS Tab
+            </label>
+            <input
+              type="text"
+              value={tabRss}
+              onChange={(e) => setTabRss(e.target.value)}
+              placeholder="RSS"
+              maxLength={32}
+              className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-300">
+              Dashboard Tab (Admins)
+            </label>
+            <input
+              type="text"
+              value={tabDashboard}
+              onChange={(e) => setTabDashboard(e.target.value)}
+              placeholder="Dashboard"
+              maxLength={32}
+              className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800 pt-4">
+          <button
+            type="submit"
+            disabled={savingTabs}
+            className="cursor-pointer rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-60"
+          >
+            {savingTabs ? 'Saving...' : 'Save Tab Names'}
+          </button>
+
+          <button
+            type="button"
+            disabled={savingTabs}
+            onClick={handleResetTabLabels}
+            className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+          >
+            Reset to Defaults
+          </button>
+        </div>
+      </form>
 
       {/* Global Web Search & Weather Defaults */}
       <form

@@ -6,6 +6,7 @@ import SettingsWorkspace from '@/components/settings/SettingsWorkspace';
 import { loadAdminSettingsData } from '@/lib/adminData';
 import {
   getPublicOidcConfig,
+  getSystemSettings,
   getUserPreferences,
   isAdminSecretConfigured,
 } from '@/lib/db';
@@ -67,6 +68,13 @@ export default async function SettingsPage({ searchParams }) {
   const initialTab = typeof params?.tab === 'string' ? params.tab : 'general';
   const initialMode = params?.mode === 'advanced' ? 'advanced' : 'basic';
   const initialPrefs = session ? getUserPreferences(session.sub) : {};
+  const publicSystem = getSystemSettings();
+  const tabLabels = {
+    bookmarks: publicSystem.tab_label_bookmarks,
+    portal: publicSystem.tab_label_portal,
+    rss: publicSystem.tab_label_rss,
+    dashboard: publicSystem.tab_label_dashboard,
+  };
 
   const adminVaultConfigured = isAdminSecretConfigured();
   const adminVaultUnlocked =
@@ -98,6 +106,7 @@ export default async function SettingsPage({ searchParams }) {
         initialTab={isBootstrap ? 'auth' : initialTab}
         initialMode={initialMode}
         initialPrefs={initialPrefs}
+        tabLabels={tabLabels}
         callbackUrl={callbackUrl}
         initialAdminVault={{
           configured: adminVaultConfigured,

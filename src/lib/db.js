@@ -69,6 +69,10 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   site_icon: '',
   site_icon_mime: '',
   site_icon_updated_at: '',
+  tab_label_bookmarks: 'Bookmarks',
+  tab_label_portal: 'Portal',
+  tab_label_rss: 'RSS',
+  tab_label_dashboard: 'Dashboard',
 };
 
 function safeJsonParse(raw, fallback) {
@@ -603,6 +607,10 @@ export function getSystemSettings() {
     'site_icon',
     'site_icon_mime',
     'site_icon_updated_at',
+    'tab_label_bookmarks',
+    'tab_label_portal',
+    'tab_label_rss',
+    'tab_label_dashboard',
   ]);
   return {
     search_engine_url:
@@ -626,6 +634,18 @@ export function getSystemSettings() {
     site_icon_updated_at:
       map.get('site_icon_updated_at') ??
       DEFAULT_SYSTEM_SETTINGS.site_icon_updated_at,
+    tab_label_bookmarks:
+      (map.get('tab_label_bookmarks') || '').trim() ||
+      DEFAULT_SYSTEM_SETTINGS.tab_label_bookmarks,
+    tab_label_portal:
+      (map.get('tab_label_portal') || '').trim() ||
+      DEFAULT_SYSTEM_SETTINGS.tab_label_portal,
+    tab_label_rss:
+      (map.get('tab_label_rss') || '').trim() ||
+      DEFAULT_SYSTEM_SETTINGS.tab_label_rss,
+    tab_label_dashboard:
+      (map.get('tab_label_dashboard') || '').trim() ||
+      DEFAULT_SYSTEM_SETTINGS.tab_label_dashboard,
   };
 }
 
@@ -696,6 +716,26 @@ export function saveSystemSettings(patch = {}) {
       patch.weather_unit === 'F' || patch.weather_unit === 'C'
         ? patch.weather_unit
         : current.weather_unit,
+    tab_label_bookmarks:
+      typeof patch.tab_label_bookmarks === 'string'
+        ? patch.tab_label_bookmarks.trim().slice(0, 32) ||
+          DEFAULT_SYSTEM_SETTINGS.tab_label_bookmarks
+        : current.tab_label_bookmarks,
+    tab_label_portal:
+      typeof patch.tab_label_portal === 'string'
+        ? patch.tab_label_portal.trim().slice(0, 32) ||
+          DEFAULT_SYSTEM_SETTINGS.tab_label_portal
+        : current.tab_label_portal,
+    tab_label_rss:
+      typeof patch.tab_label_rss === 'string'
+        ? patch.tab_label_rss.trim().slice(0, 32) ||
+          DEFAULT_SYSTEM_SETTINGS.tab_label_rss
+        : current.tab_label_rss,
+    tab_label_dashboard:
+      typeof patch.tab_label_dashboard === 'string'
+        ? patch.tab_label_dashboard.trim().slice(0, 32) ||
+          DEFAULT_SYSTEM_SETTINGS.tab_label_dashboard
+        : current.tab_label_dashboard,
   };
 
   const db = getDb();
@@ -1573,6 +1613,10 @@ const BACKUP_SETTING_KEYS = [
   'site_icon_mime',
   'site_icon_data',
   'site_icon_updated_at',
+  'tab_label_bookmarks',
+  'tab_label_portal',
+  'tab_label_rss',
+  'tab_label_dashboard',
 ];
 
 export function exportBackupData() {
