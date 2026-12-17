@@ -256,13 +256,12 @@ export function computeGridPixelWidth(columns) {
 }
 
 /**
- * Compute how many equal fixed-size grid columns fit inside `availableWidthPx`
- * (scaled by `uiScale`). Every grid cell stays 104x104px regardless of margin.
+ * Compute how many equal fixed-size grid columns fit inside `availableWidthPx`.
+ * Every grid cell is strictly fixed at 104x104px regardless of margin or UI scale.
  */
-export function computeGridColumnsForWidth(availableWidthPx, uiScale = 1) {
-  const scale = Number(uiScale) > 0 ? Number(uiScale) : 1;
-  const effectiveWidth = Math.max(0, Number(availableWidthPx) || 0) / scale;
-  const raw = Math.floor((effectiveWidth + GRID_GAP) / GRID_CELL_STEP);
+export function computeGridColumnsForWidth(availableWidthPx) {
+  const width = Math.max(0, Number(availableWidthPx) || 0);
+  const raw = Math.floor((width + GRID_GAP) / GRID_CELL_STEP);
   return Math.max(MIN_GRID_COLUMNS, Math.min(MAX_GRID_COLUMNS, raw));
 }
 
@@ -271,13 +270,12 @@ export function computeGridColumnsForWidth(availableWidthPx, uiScale = 1) {
  */
 export function computeGridColumnsForViewport(
   viewportWidthPx,
-  marginPx = DEFAULT_SIDE_MARGIN,
-  uiScale = 1
+  marginPx = DEFAULT_SIDE_MARGIN
 ) {
   const vw = Math.max(320, Number(viewportWidthPx) || 1280);
   const effectiveMargin = getEffectiveSideMarginPx(vw, marginPx);
   const availableWidth = Math.max(0, vw - 2 * effectiveMargin);
-  return computeGridColumnsForWidth(availableWidth, uiScale);
+  return computeGridColumnsForWidth(availableWidth);
 }
 
 /**
@@ -287,13 +285,11 @@ export function computeGridColumnsForViewport(
 export function evaluateMarginForDashboard(
   cards = [],
   viewportWidthPx,
-  targetMarginPx,
-  uiScale = 1
+  targetMarginPx
 ) {
   const vw = Math.max(320, Number(viewportWidthPx) || 1280);
-  const scale = Number(uiScale) > 0 ? Number(uiScale) : 1;
   const normalizedTarget = normalizeGridMargin(targetMarginPx, DEFAULT_SIDE_MARGIN);
-  const nextCols = computeGridColumnsForViewport(vw, normalizedTarget, scale);
+  const nextCols = computeGridColumnsForViewport(vw, normalizedTarget);
 
   let requiredCols = 0;
   const collidingCards = [];
@@ -308,7 +304,7 @@ export function evaluateMarginForDashboard(
   }
 
   const neededWidthPx =
-    requiredCols > 0 ? computeGridPixelWidth(requiredCols) * scale : 0;
+    requiredCols > 0 ? computeGridPixelWidth(requiredCols) : 0;
   let maxSafeMarginPx = MAX_SIDE_MARGIN;
   if (requiredCols > 0) {
     maxSafeMarginPx = Math.max(
@@ -317,7 +313,7 @@ export function evaluateMarginForDashboard(
     );
     while (
       maxSafeMarginPx > 0 &&
-      computeGridColumnsForViewport(vw, maxSafeMarginPx, scale) < requiredCols
+      computeGridColumnsForViewport(vw, maxSafeMarginPx) < requiredCols
     ) {
       maxSafeMarginPx -= 1;
     }

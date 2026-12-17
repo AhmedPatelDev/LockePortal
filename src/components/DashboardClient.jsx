@@ -58,7 +58,6 @@ export default function DashboardClient({
   const containerRef = useRef(null);
   const gridRef = useRef(null);
   const undoTimerRef = useRef(null);
-  const scaleRef = useRef(1);
   const visibleColsRef = useRef(GRID_COLUMNS);
   const renderColsRef = useRef(GRID_COLUMNS);
   const hydratedLiveRef = useRef(false);
@@ -275,7 +274,6 @@ export default function DashboardClient({
     const cellStepX = GRID_CELL_STEP;
     const cellStepY = GRID_CELL_STEP;
     const currentCards = data?.cards || [];
-    const scale = scaleRef.current || 1;
     const visibleColsNow = visibleColsRef.current || GRID_COLUMNS;
     const activeCols = Math.max(visibleColsNow, renderColsRef.current || GRID_COLUMNS);
     const dragColsLimit = card.col_span <= visibleColsNow ? Math.max(visibleColsNow, card.grid_x + card.col_span) : activeCols;
@@ -301,8 +299,8 @@ export default function DashboardClient({
     function onPointerMove(moveEvent) {
       const curr = dragRef.current;
       if (!curr) return;
-      const dxPx = (moveEvent.clientX - curr.startX) / scale;
-      const dyPx = (moveEvent.clientY - curr.startY) / scale;
+      const dxPx = moveEvent.clientX - curr.startX;
+      const dyPx = moveEvent.clientY - curr.startY;
       const nextX = clampGridX(
         curr.origX + Math.round(dxPx / cellStepX),
         curr.w,
@@ -366,7 +364,6 @@ export default function DashboardClient({
     const cellStepX = GRID_CELL_STEP;
     const cellStepY = GRID_CELL_STEP;
     const currentCards = data?.cards || [];
-    const scale = scaleRef.current || 1;
     const visibleColsNow = visibleColsRef.current || GRID_COLUMNS;
     const maxW = Math.max(
       card.col_span,
@@ -392,8 +389,8 @@ export default function DashboardClient({
     function onPointerMove(moveEvent) {
       const curr = resizeRef.current;
       if (!curr) return;
-      const dxPx = (moveEvent.clientX - curr.startX) / scale;
-      const dyPx = (moveEvent.clientY - curr.startY) / scale;
+      const dxPx = moveEvent.clientX - curr.startX;
+      const dyPx = moveEvent.clientY - curr.startY;
       const liveW = Math.max(
         1,
         Math.min(maxW, curr.origW + Math.round(dxPx / cellStepX))
@@ -589,8 +586,6 @@ export default function DashboardClient({
       searchPlaceholder="Filter cards or press Enter to search {engine}..."
     >
       {(prefs) => {
-        const uiScale = Number(prefs?.ui_scale) || 1;
-        scaleRef.current = uiScale;
         const openInNewTab = prefs?.open_in_new_tab !== false;
         const effectiveWidth =
           containerWidth > 0
@@ -598,7 +593,7 @@ export default function DashboardClient({
             : typeof window !== 'undefined'
               ? Math.max(480, window.innerWidth - 288)
               : 1380;
-        const visibleCols = computeGridColumnsForWidth(effectiveWidth, uiScale);
+        const visibleCols = computeGridColumnsForWidth(effectiveWidth);
         visibleColsRef.current = visibleCols;
         const maxWidgetRight = cards.reduce(
           (m, c) => Math.max(m, (Number(c.grid_x) || 0) + (Number(c.col_span) || 1)),
@@ -618,10 +613,7 @@ export default function DashboardClient({
 
         return (
           <div ref={containerRef} className="w-full">
-            <div
-              data-ui-scale={uiScale}
-              style={uiScale !== 1 ? { zoom: uiScale } : undefined}
-            >
+            <div>
               {/* Top Dashboard Action Bar */}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">

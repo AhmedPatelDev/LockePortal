@@ -202,13 +202,11 @@ export function UserAppearancePanel({
   const iconScale = Number(prefs.icon_scale) || 1;
   const globalColsOnScreen = computeGridColumnsForViewport(
     viewportWidth,
-    gridMarginPx,
-    uiScale
+    gridMarginPx
   );
   const dashboardColsOnScreen = computeGridColumnsForViewport(
     viewportWidth,
-    effectiveDashboardMarginPx,
-    uiScale
+    effectiveDashboardMarginPx
   );
 
   function formatCollidingSummary(collidingCards = []) {
@@ -230,8 +228,7 @@ export function UserAppearancePanel({
       const check = evaluateMarginForDashboard(
         dashboardCards,
         viewportWidth,
-        nextPx,
-        uiScale
+        nextPx
       );
       if (!check.safe) {
         const preservedDashboardPx = effectiveDashboardMarginPx;
@@ -265,8 +262,7 @@ export function UserAppearancePanel({
         const check = evaluateMarginForDashboard(
           dashboardCards,
           viewportWidth,
-          targetPx,
-          uiScale
+          targetPx
         );
         if (!check.safe) {
           setMarginGuardNotice({
@@ -304,8 +300,7 @@ export function UserAppearancePanel({
       const check = evaluateMarginForDashboard(
         dashboardCards,
         viewportWidth,
-        gridMarginPx,
-        uiScale
+        gridMarginPx
       );
       if (!check.safe) {
         onChange({
@@ -1115,8 +1110,7 @@ export function UserAppearancePanel({
             {marginGuardNotice.maxSafeMarginPx !== effectiveDashboardMarginPx &&
               computeGridColumnsForViewport(
                 viewportWidth,
-                marginGuardNotice.maxSafeMarginPx,
-                uiScale
+                marginGuardNotice.maxSafeMarginPx
               ) >= marginGuardNotice.requiredCols && (
                 <div className="mt-2.5">
                   <button
@@ -1270,7 +1264,7 @@ export function UserAppearancePanel({
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">UI Scale</h3>
             <p className="mt-1 text-xs text-zinc-400">
-              Scale widgets, top utility bar, navigation tabs, category headers, and dashboard UI without changing your app cards.
+              Scale the top utility bar, navigation tabs, and category headers without changing app cards or Dashboard grid cell sizes.
             </p>
           </div>
           <span className="rounded border border-zinc-800 bg-zinc-950 px-2.5 py-0.5 font-mono text-xs text-zinc-200">
