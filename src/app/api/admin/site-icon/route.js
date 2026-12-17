@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import { resetSiteIcon, saveSiteIcon } from '@/lib/db';
 import { resolveIconUrl } from '@/lib/icons';
 
@@ -75,7 +75,7 @@ function previewUrlFor(system) {
 }
 
 export async function POST(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const contentType = request.headers.get('content-type') || '';
@@ -212,7 +212,7 @@ export async function POST(request) {
 }
 
 export async function DELETE() {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const system = resetSiteIcon();

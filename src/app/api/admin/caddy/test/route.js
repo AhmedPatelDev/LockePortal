@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import {
   CaddyApiError,
   compileCaddyfile,
@@ -10,7 +10,7 @@ import {
 import { getCaddySettings, listActiveCaddyApps } from '@/lib/db';
 
 export async function POST(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body = {};

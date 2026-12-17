@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getRequestOrigin } from '@/lib/request';
-import { clearOidcTxCookie, clearSessionCookie } from '@/lib/session';
+import {
+  clearAdminVaultCookie,
+  clearOidcTxCookie,
+  clearSessionCookie,
+} from '@/lib/session';
 
 function handleLogout(request, status) {
   const origin = getRequestOrigin(request.headers, request.url);
@@ -8,6 +12,7 @@ function handleLogout(request, status) {
   const response = NextResponse.redirect(new URL('/', origin), status);
   clearSessionCookie(response, isSecure);
   clearOidcTxCookie(response, isSecure);
+  clearAdminVaultCookie(response, isSecure);
   return response;
 }
 

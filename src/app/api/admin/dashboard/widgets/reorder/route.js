@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import { reorderDashboardWidgets } from '@/lib/db';
 import { redactWidgetForAdmin } from '@/lib/widgets';
 
 export async function POST(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body;

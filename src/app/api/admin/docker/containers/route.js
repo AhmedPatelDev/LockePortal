@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import { listDockerContainers } from '@/lib/docker';
 
 export async function GET() {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const result = await listDockerContainers();

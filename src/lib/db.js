@@ -1,6 +1,13 @@
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { decrypt, encrypt, ensureDataDir } from '@/lib/crypto';
+import {
+  decrypt,
+  encrypt,
+  ensureDataDir,
+  hashFingerprint,
+  hashSecretOneWay,
+  verifySecretOneWay,
+} from '@/lib/crypto';
 import { VALID_CARD_SIZES, VALID_GRID_MARGINS } from '@/lib/layout';
 import { VALID_THEME_IDS } from '@/lib/themes';
 
@@ -416,6 +423,55 @@ export function saveOidcConfig({
   });
 
   saveTx();
+}
+
+// ---------------------------------------------------------------------------
+// Admin Vault Secret Key (One-way scrypt hash encrypted at rest)
+// ---------------------------------------------------------------------------
+
+const ADMIN_VAULT_SETTING_KEY = 'admin_vault_secret_enc';
+
+export function isAdminSecretConfigured() {
+  const stored = getSetting(ADMIN_VAULT_SETTING_KEY);
+  return Boolean(stored && stored.trim().length > 0);
+}
+
+export function saveAdminSecretKey(rawSecret) {
+  const scryptHash = hashSecretOneWay(rawSecret);
+  const encryptedHash = encrypt(scryptHash);
+  setSetting(ADMIN_VAULT_SETTING_KEY, encryptedHash);
+  return {
+    configured: true,
+    fingerprint: hashFingerprint(scryptHash),
+  };
+}
+
+export function getAdminSecretFingerprint() {
+  const stored = getSetting(ADMIN_VAULT_SETTING_KEY);
+  if (!stored) return '';
+  try {
+    const scryptHash = decrypt(stored);
+    return hashFingerprint(scryptHash);
+  } catch {
+    return '';
+  }
+}
+
+export function verifyAdminSecretKey(rawSecret) {
+  const stored = getSetting(ADMIN_VAULT_SETTING_KEY);
+  if (!stored || typeof rawSecret !== 'string' || !rawSecret) {
+    return { valid: false, fingerprint: '' };
+  }
+  try {
+    const scryptHash = decrypt(stored);
+    const valid = verifySecretOneWay(rawSecret, scryptHash);
+    return {
+      valid,
+      fingerprint: valid ? hashFingerprint(scryptHash) : '',
+    };
+  } catch {
+    return { valid: false, fingerprint: '' };
+  }
 }
 
 // ---------------------------------------------------------------------------

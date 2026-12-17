@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import {
   deleteDashboardWidget,
   getAppById,
@@ -17,7 +17,7 @@ import {
 import { WidgetError } from '@/lib/widgets/http';
 
 export async function PATCH(request, { params }) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const { id } = await params;
@@ -127,7 +127,7 @@ export async function PATCH(request, { params }) {
 }
 
 export async function DELETE(_request, { params }) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const { id } = await params;

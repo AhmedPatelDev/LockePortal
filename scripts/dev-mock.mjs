@@ -434,6 +434,21 @@ async function seedMockDatabase(appUrl, mockBase) {
   });
   mergeCookies(jar, cbRes.headers.getSetCookie());
 
+  // 2.5. Set up and unlock Admin Vault secret key for mock seeding
+  const vaultRes = await fetch(`${appUrl}/api/admin/security`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: formatCookieHeader(jar),
+    },
+    body: JSON.stringify({
+      action: 'setup',
+      secret: 'mock-admin-secret',
+      confirmSecret: 'mock-admin-secret',
+    }),
+  });
+  mergeCookies(jar, vaultRes.headers.getSetCookie());
+
   const adminHeaders = {
     'Content-Type': 'application/json',
     Cookie: formatCookieHeader(jar),

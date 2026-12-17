@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import { syncCaddyFromDb } from '@/lib/caddy';
 import {
   createApp,
@@ -26,7 +26,7 @@ function validateAppInput(body) {
 }
 
 export async function GET() {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const apps = listApps();
@@ -35,7 +35,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body;

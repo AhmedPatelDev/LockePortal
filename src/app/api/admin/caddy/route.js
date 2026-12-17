@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import {
   compileAndDeployCaddy,
   compileCaddyfile,
@@ -52,7 +52,7 @@ function persistIntegrationSettings(body) {
 }
 
 export async function GET() {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const settings = getCaddySettings();
@@ -60,7 +60,7 @@ export async function GET() {
 }
 
 export async function PATCH(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body;
@@ -79,7 +79,7 @@ export async function PATCH(request) {
 }
 
 export async function POST(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body;

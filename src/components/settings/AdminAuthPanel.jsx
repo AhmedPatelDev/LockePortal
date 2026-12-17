@@ -26,6 +26,15 @@ export default function AdminAuthPanel({
   const [oidcError, setOidcError] = useState('');
   const [oidcSaved, setOidcSaved] = useState(false);
 
+  // Admin Secret Key rotation state
+  const [currentVaultKey, setCurrentVaultKey] = useState('');
+  const [newVaultKey, setNewVaultKey] = useState('');
+  const [confirmVaultKey, setConfirmVaultKey] = useState('');
+  const [showVaultKeys, setShowVaultKeys] = useState(false);
+  const [savingVaultKey, setSavingVaultKey] = useState(false);
+  const [vaultKeyError, setVaultKeyError] = useState('');
+  const [vaultKeySaved, setVaultKeySaved] = useState(false);
+
   async function handleCopyCallback() {
     try {
       await navigator.clipboard.writeText(callbackUrl);
@@ -79,6 +88,40 @@ export default function AdminAuthPanel({
       setOidcError('Network error saving Single Sign-On settings.');
     } finally {
       setSavingOidc(false);
+    }
+  }
+
+  async function handleChangeVaultKey(e) {
+    e.preventDefault();
+    setSavingVaultKey(true);
+    setVaultKeyError('');
+    setVaultKeySaved(false);
+    try {
+      const res = await fetch('/api/admin/security', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'change',
+          currentSecret: currentVaultKey,
+          newSecret: newVaultKey,
+          confirmSecret: confirmVaultKey,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setVaultKeyError(
+          data.error || `Failed to update admin secret key (${res.status}).`
+        );
+        return;
+      }
+      setCurrentVaultKey('');
+      setNewVaultKey('');
+      setConfirmVaultKey('');
+      setVaultKeySaved(true);
+    } catch {
+      setVaultKeyError('Network error updating admin secret key.');
+    } finally {
+      setSavingVaultKey(false);
     }
   }
 
@@ -256,6 +299,102 @@ export default function AdminAuthPanel({
           </button>
         </form>
       </div>
+
+      {!isBootstrap && (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-100">
+                Admin Secret Key (2nd-Layer Vault)
+              </h3>
+              <p className="mt-1 text-xs text-zinc-400">
+                Rotate the one-way hashed secret key protecting all Admin tabs
+                and APIs. Rotating invalidates any other unlocked admin
+                sessions.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowVaultKeys((prev) => !prev)}
+              className="cursor-pointer rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-700"
+            >
+              {showVaultKeys ? 'Hide Keys' : 'Show Keys'}
+            </button>
+          </div>
+
+          {vaultKeyError && (
+            <div className="mt-4 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-3 text-xs text-red-200">
+              {vaultKeyError}
+            </div>
+          )}
+          {vaultKeySaved && (
+            <div className="mt-4 rounded-xl border border-emerald-900/70 bg-emerald-950/30 px-4 py-3 text-xs text-emerald-200">
+              Admin secret key updated. Other unlocked admin sessions have been
+              invalidated.
+            </div>
+          )}
+
+          <form onSubmit={handleChangeVaultKey} className="mt-5 space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-zinc-300">
+                Current Admin Secret Key
+              </label>
+              <input
+                type={showVaultKeys ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={currentVaultKey}
+                onChange={(e) => setCurrentVaultKey(e.target.value)}
+                placeholder="Enter current secret key"
+                className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  New Admin Secret Key
+                </label>
+                <input
+                  type={showVaultKeys ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={newVaultKey}
+                  onChange={(e) => setNewVaultKey(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-300">
+                  Confirm New Secret Key
+                </label>
+                <input
+                  type={showVaultKeys ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  value={confirmVaultKey}
+                  onChange={(e) => setConfirmVaultKey(e.target.value)}
+                  placeholder="Re-enter new secret key"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingVaultKey}
+              className="cursor-pointer rounded-xl bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-60"
+            >
+              {savingVaultKey ? 'Updating...' : 'Rotate Admin Secret Key'}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

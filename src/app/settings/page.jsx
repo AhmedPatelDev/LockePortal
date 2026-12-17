@@ -3,25 +3,14 @@ import Link from 'next/link';
 import LockIcon from '@/components/LockIcon';
 import ProfileMenu from '@/components/ProfileMenu';
 import SettingsWorkspace from '@/components/settings/SettingsWorkspace';
+import { loadAdminSettingsData } from '@/lib/adminData';
 import {
-  compileCaddyfile,
-  inspectCaddyfile,
-  readBaseCaddyfile,
-} from '@/lib/caddy';
-import {
-  getCaddySettings,
-  getDockerSettings,
   getPublicOidcConfig,
-  getSystemSettings,
   getUserPreferences,
-  listActiveCaddyApps,
-  listApps,
-  listDashboardWidgets,
+  isAdminSecretConfigured,
 } from '@/lib/db';
-import { getAppHealthMap } from '@/lib/health';
 import { getRequestOrigin } from '@/lib/request';
-import { getSession } from '@/lib/session';
-import { listWidgetProviders, redactWidgetForAdmin } from '@/lib/widgets';
+import { getAdminVaultSession, getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,40 +68,14 @@ export default async function SettingsPage({ searchParams }) {
   const initialMode = params?.mode === 'advanced' ? 'advanced' : 'basic';
   const initialPrefs = session ? getUserPreferences(session.sub) : {};
 
+  const adminVaultConfigured = isAdminSecretConfigured();
+  const adminVaultUnlocked =
+    isAdmin && Boolean(await getAdminVaultSession(session));
+
+  // Only load admin configuration/secrets when BOTH OIDC admin and Admin Vault are verified
   let adminProps = {};
-  if (isAdmin) {
-    const apps = listApps();
-    const appsById = new Map(apps.map((a) => [a.id, a]));
-    const health = getAppHealthMap(apps);
-    const widgets = listDashboardWidgets().map((w) =>
-      redactWidgetForAdmin(w, appsById)
-    );
-    const providers = listWidgetProviders();
-    const system = getSystemSettings();
-
-    const caddySettings = getCaddySettings();
-    const baseRead = readBaseCaddyfile(caddySettings.filePath);
-    const activeApps = listActiveCaddyApps();
-
-    adminProps = {
-      initialOidc: oidcConfig,
-      initialSystem: system,
-      initialApps: apps,
-      initialHealth: health,
-      initialWidgets: widgets,
-      providers,
-      initialCaddy: {
-        settings: caddySettings,
-        baseCaddyfile: baseRead.content || '',
-        baseReadError: baseRead.ok ? null : baseRead.error,
-        file: inspectCaddyfile(caddySettings.filePath),
-        activeRoutesCount: activeApps.length,
-        compiledPreview: compileCaddyfile(baseRead.content || '', activeApps),
-      },
-      initialDocker: {
-        settings: getDockerSettings(),
-      },
-    };
+  if (isAdmin && adminVaultUnlocked) {
+    adminProps = loadAdminSettingsData();
   } else if (isBootstrap) {
     adminProps = {
       initialOidc: oidcConfig,
@@ -136,6 +99,10 @@ export default async function SettingsPage({ searchParams }) {
         initialMode={initialMode}
         initialPrefs={initialPrefs}
         callbackUrl={callbackUrl}
+        initialAdminVault={{
+          configured: adminVaultConfigured,
+          unlocked: adminVaultUnlocked,
+        }}
         {...adminProps}
       />
       {session && <ProfileMenu session={session} />}

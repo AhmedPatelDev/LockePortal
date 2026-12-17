@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import {
   createDashboardWidget,
   getAppById,
@@ -16,7 +16,7 @@ import {
 import { WidgetError } from '@/lib/widgets/http';
 
 export async function GET() {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const widgets = listDashboardWidgets().map((w) => redactWidgetForAdmin(w));
@@ -26,7 +26,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body;

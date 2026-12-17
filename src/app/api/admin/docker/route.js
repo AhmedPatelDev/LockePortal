@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdminVault } from '@/lib/auth';
 import { getDockerSettings, listApps, saveDockerSettings } from '@/lib/db';
 import { inspectDockerContainer, testDockerConnection } from '@/lib/docker';
 import { triggerHealthPoll } from '@/lib/health';
@@ -27,7 +27,7 @@ function listDockerApps() {
 }
 
 export async function GET() {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   const settings = getDockerSettings();
@@ -44,7 +44,7 @@ export async function GET() {
 }
 
 export async function PATCH(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body;
@@ -71,7 +71,7 @@ export async function PATCH(request) {
 }
 
 export async function POST(request) {
-  const { response } = await requireAdmin();
+  const { response } = await requireAdminVault();
   if (response) return response;
 
   let body = {};

@@ -1,3 +1,5 @@
+import { requireAuth } from '@/lib/auth';
+
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
 const MAX_ENTRIES = 400;
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -32,6 +34,9 @@ async function fetchFavicon(host) {
 }
 
 export async function GET(request) {
+  const { response } = await requireAuth();
+  if (response) return response;
+
   const rawHost = request.nextUrl.searchParams.get('host') || '';
   const host = rawHost.trim().toLowerCase().replace(/:\d+$/, '');
   if (!HOST_RE.test(host)) {

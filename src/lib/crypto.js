@@ -136,3 +136,91 @@ export function encryptJson(obj) {
 export function decryptJson(payload) {
   return JSON.parse(decrypt(payload));
 }
+
+const SCRYPT_PREFIX = 'scrypt:v1:';
+const SCRYPT_N = 32768;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_KEYLEN = 64;
+const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+
+/**
+ * Derive an irreversible salted scrypt hash for an admin secret key.
+ */
+export function hashSecretOneWay(secret) {
+  const input = String(secret ?? '');
+  if (!input) {
+    throw new Error('Secret key must not be empty');
+  }
+  const salt = crypto.randomBytes(32);
+  const derived = crypto.scryptSync(input, salt, SCRYPT_KEYLEN, {
+    N: SCRYPT_N,
+    r: SCRYPT_R,
+    p: SCRYPT_P,
+    maxmem: SCRYPT_MAXMEM,
+  });
+  return `${SCRYPT_PREFIX}${SCRYPT_N}:${SCRYPT_R}:${SCRYPT_P}:${salt.toString('base64url')}:${derived.toString('base64url')}`;
+}
+
+/**
+ * Verify a candidate secret against a stored scrypt hash using timing-safe comparison.
+ */
+export function verifySecretOneWay(secret, encodedHash) {
+  if (typeof secret !== 'string' || !secret) return false;
+  if (typeof encodedHash !== 'string' || !encodedHash.startsWith(SCRYPT_PREFIX)) {
+    return false;
+  }
+
+  const parts = encodedHash.slice(SCRYPT_PREFIX.length).split(':');
+  if (parts.length !== 5) return false;
+
+  const n = Number.parseInt(parts[0], 10);
+  const r = Number.parseInt(parts[1], 10);
+  const p = Number.parseInt(parts[2], 10);
+  const saltB64 = parts[3];
+  const hashB64 = parts[4];
+
+  if (
+    !Number.isInteger(n) ||
+    !Number.isInteger(r) ||
+    !Number.isInteger(p) ||
+    n < 1024 ||
+    r < 1 ||
+    p < 1 ||
+    !saltB64 ||
+    !hashB64
+  ) {
+    return false;
+  }
+
+  try {
+    const salt = Buffer.from(saltB64, 'base64url');
+    const expected = Buffer.from(hashB64, 'base64url');
+    if (salt.length < 16 || expected.length < 32) return false;
+
+    const derived = crypto.scryptSync(secret, salt, expected.length, {
+      N: n,
+      r,
+      p,
+      maxmem: SCRYPT_MAXMEM,
+    });
+
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Compute a short non-sensitive fingerprint of an encoded hash so vault session
+ * cookies can be invalidated automatically whenever the secret key changes.
+ */
+export function hashFingerprint(encodedHash) {
+  if (typeof encodedHash !== 'string' || !encodedHash) return '';
+  return crypto
+    .createHash('sha256')
+    .update(encodedHash)
+    .digest('hex')
+    .slice(0, 16);
+}

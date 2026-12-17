@@ -1,34 +1,35 @@
 import { NextResponse } from 'next/server';
+import { requireAdminVault } from '@/lib/auth';
 import {
   DEFAULT_OIDC_SCOPES,
   getPublicOidcConfig,
   isOidcConfigured,
   saveOidcConfig,
 } from '@/lib/db';
-import { getSession } from '@/lib/session';
+
+const NO_STORE_HEADERS = { 'cache-control': 'no-store' };
 
 async function checkSettingsAccess() {
   if (!isOidcConfigured()) {
-    return true;
+    return null;
   }
-  const session = await getSession();
-  return Boolean(session && session.isAdmin);
+  const { response } = await requireAdminVault();
+  return response || null;
 }
 
 export async function GET() {
-  if (!(await checkSettingsAccess())) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const denied = await checkSettingsAccess();
+  if (denied) return denied;
 
-  return NextResponse.json({
-    config: getPublicOidcConfig(),
-  });
+  return NextResponse.json(
+    { config: getPublicOidcConfig() },
+    { headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function POST(request) {
-  if (!(await checkSettingsAccess())) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  const denied = await checkSettingsAccess();
+  if (denied) return denied;
 
   let body;
   try {
@@ -91,8 +92,11 @@ export async function POST(request) {
     scopes,
   });
 
-  return NextResponse.json({
-    ok: true,
-    config: getPublicOidcConfig(),
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      config: getPublicOidcConfig(),
+    },
+    { headers: NO_STORE_HEADERS }
+  );
 }

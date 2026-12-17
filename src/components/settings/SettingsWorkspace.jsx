@@ -7,6 +7,7 @@ import AdminCaddyPanel from './AdminCaddyPanel';
 import AdminDashboardPanel from './AdminDashboardPanel';
 import AdminDockerPanel from './AdminDockerPanel';
 import AdminSystemPanel from './AdminSystemPanel';
+import AdminVaultGate from './AdminVaultGate';
 import {
   UserAppearancePanel,
   UserGeneralPanel,
@@ -82,6 +83,7 @@ export default function SettingsWorkspace({
   providers = [],
   initialCaddy = {},
   initialDocker = {},
+  initialAdminVault = { configured: false, unlocked: false },
 }) {
   const allowedTabIds = isBootstrap
     ? ['auth']
@@ -98,6 +100,18 @@ export default function SettingsWorkspace({
 
   const [activeTab, setActiveTab] = useState(startingTab);
   const [advancedMode, setAdvancedMode] = useState(initialMode === 'advanced');
+  const [adminVault, setAdminVault] = useState(initialAdminVault);
+  const [adminData, setAdminData] = useState(() => ({
+    initialOidc,
+    initialSystem,
+    initialApps,
+    initialHealth,
+    initialWidgets,
+    providers,
+    initialCaddy,
+    initialDocker,
+  }));
+  const [lockingVault, setLockingVault] = useState(false);
 
   useEffect(() => {
     if (initialMode === 'advanced') return;
@@ -172,7 +186,24 @@ export default function SettingsWorkspace({
 
   const allTabs = [...USER_TABS, ...ADMIN_TABS];
   const currentMeta = allTabs.find((t) => t.id === activeTab) || ADMIN_TABS[3];
-  const showModeToggle = !isBootstrap && ADVANCED_MODE_TABS.has(activeTab);
+  const isAdminTab = ADMIN_TABS.some((t) => t.id === activeTab);
+  const isAdminVaultLocked =
+    !isBootstrap && isAdmin && isAdminTab && !adminVault.unlocked;
+  const showModeToggle =
+    !isBootstrap && ADVANCED_MODE_TABS.has(activeTab) && !isAdminVaultLocked;
+
+  async function handleLockAdminVault() {
+    setLockingVault(true);
+    try {
+      await fetch('/api/admin/security', { method: 'DELETE' });
+    } catch {
+      // Clear local state regardless
+    } finally {
+      setAdminVault((prev) => ({ ...prev, unlocked: false }));
+      setAdminData({});
+      setLockingVault(false);
+    }
+  }
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1920px] flex-col lg:flex-row">
@@ -207,8 +238,21 @@ export default function SettingsWorkspace({
 
         {(isAdmin || isBootstrap) && (
           <div>
-            <div className="px-2.5 font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
-              ADMIN
+            <div className="flex items-center justify-between px-2.5">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+                ADMIN
+              </span>
+              {!isBootstrap && isAdmin && (
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${
+                    adminVault.unlocked
+                      ? 'bg-emerald-950/60 text-emerald-300'
+                      : 'bg-amber-950/50 text-amber-300'
+                  }`}
+                >
+                  {adminVault.unlocked ? 'Unlocked' : 'Locked'}
+                </span>
+              )}
             </div>
             <nav className="mt-2 flex flex-wrap gap-1 lg:flex-col">
               {(isBootstrap
@@ -232,6 +276,17 @@ export default function SettingsWorkspace({
                 );
               })}
             </nav>
+
+            {!isBootstrap && isAdmin && adminVault.unlocked && (
+              <button
+                type="button"
+                disabled={lockingVault}
+                onClick={handleLockAdminVault}
+                className="mt-3 w-full cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-left font-mono text-[11px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200 disabled:opacity-50"
+              >
+                {lockingVault ? 'Locking...' : 'Lock Admin Area'}
+              </button>
+            )}
           </div>
         )}
       </aside>
@@ -297,7 +352,7 @@ export default function SettingsWorkspace({
         </div>
 
         <div className="flex-1 px-6 py-6">
-          <div className={activeTab === 'apps' ? 'w-full' : 'max-w-5xl'}>
+          <div className={activeTab === 'apps' && !isAdminVaultLocked ? 'w-full' : 'max-w-5xl'}>
             {prefsError && isUserTab && (
               <div className="mb-4 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-3 text-xs text-red-200">
                 {prefsError}
@@ -336,41 +391,53 @@ export default function SettingsWorkspace({
               />
             )}
 
-            {activeTab === 'apps' && isAdmin && (
+            {isAdminVaultLocked && (
+              <AdminVaultGate
+                configured={adminVault.configured}
+                onUnlocked={({ configured, unlocked, adminData: nextData }) => {
+                  setAdminVault({ configured, unlocked });
+                  if (nextData && typeof nextData === 'object') {
+                    setAdminData(nextData);
+                  }
+                }}
+              />
+            )}
+
+            {!isAdminVaultLocked && activeTab === 'apps' && isAdmin && (
               <AdminAppsPanel
-                initialApps={initialApps}
-                initialHealth={initialHealth}
+                initialApps={adminData.initialApps || []}
+                initialHealth={adminData.initialHealth || {}}
               />
             )}
 
-            {activeTab === 'dashboard' && isAdmin && (
+            {!isAdminVaultLocked && activeTab === 'dashboard' && isAdmin && (
               <AdminDashboardPanel
-                initialWidgets={initialWidgets}
-                providers={providers}
-                apps={initialApps}
+                initialWidgets={adminData.initialWidgets || []}
+                providers={adminData.providers || []}
+                apps={adminData.initialApps || []}
               />
             )}
 
-            {activeTab === 'caddy' && isAdmin && (
-              <AdminCaddyPanel initialCaddy={initialCaddy} />
+            {!isAdminVaultLocked && activeTab === 'caddy' && isAdmin && (
+              <AdminCaddyPanel initialCaddy={adminData.initialCaddy || {}} />
             )}
 
-            {activeTab === 'docker' && isAdmin && (
-              <AdminDockerPanel initialDocker={initialDocker} />
+            {!isAdminVaultLocked && activeTab === 'docker' && isAdmin && (
+              <AdminDockerPanel initialDocker={adminData.initialDocker || {}} />
             )}
 
-            {activeTab === 'auth' && (isAdmin || isBootstrap) && (
+            {!isAdminVaultLocked && activeTab === 'auth' && (isAdmin || isBootstrap) && (
               <AdminAuthPanel
-                initialOidc={initialOidc}
+                initialOidc={adminData.initialOidc || {}}
                 callbackUrl={callbackUrl}
                 isBootstrap={isBootstrap}
                 advancedMode={advancedMode}
               />
             )}
 
-            {activeTab === 'system' && isAdmin && (
+            {!isAdminVaultLocked && activeTab === 'system' && isAdmin && (
               <AdminSystemPanel
-                initialSystem={initialSystem}
+                initialSystem={adminData.initialSystem || {}}
                 advancedMode={advancedMode}
               />
             )}
