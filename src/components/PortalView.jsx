@@ -12,7 +12,9 @@ export default function PortalView({
   portalApps = [],
   serviceApps = [],
   initialSubSection = 'apps',
+  onSubSectionChange,
   initialHealth = {},
+  onHealthChange,
   initialPreferences = {},
   systemSettings = {},
 }) {
@@ -22,6 +24,12 @@ export default function PortalView({
   );
   const [query, setQuery] = useState('');
   const [healthMap, setHealthMap] = useState(initialHealth);
+
+  useEffect(() => {
+    setSubSection(
+      isAdmin && initialSubSection === 'services' ? 'services' : 'apps'
+    );
+  }, [initialSubSection, isAdmin]);
 
   // Poll live health status every 15s for admins only
   useEffect(() => {
@@ -35,6 +43,7 @@ export default function PortalView({
         const data = await res.json();
         if (active && data?.health) {
           setHealthMap(data.health);
+          onHealthChange?.(data.health);
         }
       } catch {
         // Ignore transient network errors
@@ -45,7 +54,7 @@ export default function PortalView({
       active = false;
       clearInterval(timer);
     };
-  }, [isAdmin]);
+  }, [isAdmin, onHealthChange]);
 
   const activeApps = subSection === 'services' && isAdmin ? serviceApps : portalApps;
 
@@ -130,9 +139,12 @@ export default function PortalView({
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setSubSection(item.id)}
+                      onClick={() => {
+                        setSubSection(item.id);
+                        onSubSectionChange?.(item.id);
+                      }}
                       style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
-                      className={`relative cursor-pointer pb-2 font-mono font-semibold tracking-widest transition ${
+                      className={`relative cursor-pointer pb-2 font-mono font-semibold tracking-widest transition-colors duration-200 active:scale-[0.97] ${
                         active
                           ? 'text-zinc-100'
                           : 'text-zinc-500 hover:text-zinc-300'
@@ -144,14 +156,14 @@ export default function PortalView({
                           <span
                             aria-hidden="true"
                             style={{ background: 'var(--lp-accent-bar)' }}
-                            className="pointer-events-none absolute -inset-x-0.5 bottom-0 h-1.5 rounded-full opacity-55 blur-xs"
+                            className="lp-fade-up pointer-events-none absolute -inset-x-0.5 bottom-0 h-1.5 rounded-full opacity-55 blur-xs"
                           />
                           <span
                             style={{
                               background: 'var(--lp-accent-bar)',
                               boxShadow: 'var(--lp-accent-glow)',
                             }}
-                            className="absolute inset-x-0 bottom-0 h-[2px] rounded-full"
+                            className="lp-fade-up absolute inset-x-0 bottom-0 h-[2px] rounded-full"
                           />
                         </>
                       )}
@@ -193,7 +205,7 @@ export default function PortalView({
                 )}
               </div>
             ) : (
-              <div className="space-y-8">
+              <div key={subSection} className="lp-fade-up space-y-8">
                 {categories.map(([category, items]) => (
                   <section key={category}>
                     <div className="mb-3 flex items-center">
@@ -211,7 +223,7 @@ export default function PortalView({
                       style={gridStyle}
                       className="grid"
                     >
-                      {items.map((app) => {
+                      {items.map((app, itemIdx) => {
                         const health = healthMap[app.id];
                         const status = health?.status || 'unknown';
                         const hasHealthCheck =
@@ -276,7 +288,8 @@ export default function PortalView({
                             href={app.url}
                             target={openNewTab ? '_blank' : undefined}
                             rel={openNewTab ? 'noopener noreferrer' : undefined}
-                            className={`lp-card group relative flex overflow-hidden border transition hover:bg-zinc-900 ${cardLayoutClass}`}
+                            style={{ '--lp-idx': itemIdx }}
+                            className={`lp-card lp-stagger-item group relative flex overflow-hidden border transition hover:bg-zinc-900 ${cardLayoutClass}`}
                           >
                             {isAdmin &&
                               showHealthDots &&

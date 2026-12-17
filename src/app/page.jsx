@@ -1,16 +1,8 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import LockIcon from '@/components/LockIcon';
-import PortalView from '@/components/PortalView';
-import { canViewApp, sanitizeAppForUser } from '@/lib/auth';
 import { resolveLandingTab } from '@/lib/dashboard';
-import {
-  getOidcConfig,
-  getSystemSettings,
-  getUserPreferences,
-  listApps,
-} from '@/lib/db';
-import { getAppHealthMap } from '@/lib/health';
+import { getOidcConfig, getUserPreferences } from '@/lib/db';
 import { getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -134,33 +126,5 @@ export default async function HomePage({ searchParams }) {
     redirect('/services');
   }
 
-  const rawPortalApps = listApps({ section: 'portal', onlyEnabled: true }).filter(
-    (app) => canViewApp(app, session)
-  );
-  const rawServiceApps = session.isAdmin
-    ? listApps({ section: 'services', onlyEnabled: true })
-    : [];
-
-  const portalApps = rawPortalApps.map((app) =>
-    sanitizeAppForUser(app, session.isAdmin)
-  );
-  const serviceApps = rawServiceApps.map((app) =>
-    sanitizeAppForUser(app, session.isAdmin)
-  );
-  const initialHealth = session.isAdmin
-    ? getAppHealthMap([...rawPortalApps, ...rawServiceApps])
-    : {};
-  const systemSettings = getSystemSettings();
-
-  return (
-    <PortalView
-      session={session}
-      portalApps={portalApps}
-      serviceApps={serviceApps}
-      initialSubSection="apps"
-      initialHealth={initialHealth}
-      initialPreferences={preferences}
-      systemSettings={systemSettings}
-    />
-  );
+  redirect('/portal');
 }

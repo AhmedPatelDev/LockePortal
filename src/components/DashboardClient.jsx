@@ -36,6 +36,7 @@ import {
 export default function DashboardClient({
   session,
   initialData,
+  onDataChange,
   initialPreferences = {},
   systemSettings = {},
 }) {
@@ -60,6 +61,7 @@ export default function DashboardClient({
   const scaleRef = useRef(1);
   const visibleColsRef = useRef(GRID_COLUMNS);
   const renderColsRef = useRef(GRID_COLUMNS);
+  const hydratedLiveRef = useRef(false);
   const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
@@ -110,6 +112,19 @@ export default function DashboardClient({
       setRefreshing(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (data?.isHydratingLive && !hydratedLiveRef.current) {
+      hydratedLiveRef.current = true;
+      fetchData();
+    }
+  }, [data?.isHydratingLive, fetchData]);
+
+  useEffect(() => {
+    if (data) {
+      onDataChange?.(data);
+    }
+  }, [data, onDataChange]);
 
   useEffect(() => {
     const timer = setInterval(() => {

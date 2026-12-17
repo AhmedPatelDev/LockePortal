@@ -357,7 +357,10 @@ export default function SettingsWorkspace({
         </div>
 
         <div className="flex-1 px-6 py-6">
-          <div className={activeTab === 'apps' && !isAdminVaultLocked ? 'w-full' : 'max-w-5xl'}>
+          <div
+            key={activeTab}
+            className={`lp-fade-up ${activeTab === 'apps' && !isAdminVaultLocked ? 'w-full' : 'max-w-5xl'}`}
+          >
             {prefsError && isUserTab && (
               <div className="mb-4 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-3 text-xs text-red-200">
                 {prefsError}
@@ -467,7 +470,7 @@ export default function SettingsWorkspace({
 
         {/* Sticky Unsaved Changes Bar for User Preferences */}
         {hasUnsavedPrefs && (
-          <div className="sticky bottom-0 z-20 border-t border-zinc-800 bg-zinc-900/95 px-6 py-3.5 backdrop-blur-md">
+          <div className="lp-fade-up sticky bottom-0 z-20 border-t border-zinc-800 bg-zinc-900/95 px-6 py-3.5 backdrop-blur-md">
             <div className="flex max-w-5xl items-center justify-between gap-4">
               <span className="text-xs font-medium text-amber-300">
                 You have unsaved preference changes.

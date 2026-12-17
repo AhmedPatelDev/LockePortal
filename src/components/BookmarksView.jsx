@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import { getCardGridStyle } from '@/lib/layout';
@@ -32,10 +32,15 @@ function BookmarkCardIcon({ bookmark, size = 'sm', scale = 1 }) {
 export default function BookmarksView({
   session,
   initialBookmarks = [],
+  onBookmarksChange,
   initialPreferences = {},
   systemSettings = {},
 }) {
   const [bookmarks, setBookmarks] = useState(initialBookmarks);
+
+  useEffect(() => {
+    onBookmarksChange?.(bookmarks);
+  }, [bookmarks, onBookmarksChange]);
   const [query, setQuery] = useState('');
   const [reordering, setReordering] = useState(false);
   const [dragId, setDragId] = useState(null);
@@ -310,7 +315,7 @@ export default function BookmarksView({
                       style={gridStyle}
                       className="grid"
                     >
-                      {items.map((bookmark) => {
+                      {items.map((bookmark, itemIdx) => {
                         const host = extractHostname(bookmark.url);
                         const iconSize =
                           cardSize === 'icon'
@@ -357,7 +362,8 @@ export default function BookmarksView({
                             onDrop={() => {
                               if (reordering) handleDrop(bookmark.id);
                             }}
-                            className={`lp-card group relative overflow-hidden border transition ${wrapperRadius} ${
+                            style={{ '--lp-idx': itemIdx }}
+                            className={`lp-card lp-stagger-item group relative overflow-hidden border transition ${wrapperRadius} ${
                               reordering
                                 ? 'cursor-grab border-dashed border-zinc-600 bg-zinc-900/75 hover:border-zinc-400'
                                 : `${wrapperSurface} hover:bg-zinc-900`
@@ -482,12 +488,12 @@ export default function BookmarksView({
             {/* Add / Edit Bookmark Modal */}
             {modalOpen && (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 py-8 backdrop-blur-xs"
+                className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 py-8 backdrop-blur-xs"
                 onMouseDown={(e) => {
                   if (e.target === e.currentTarget) setModalOpen(false);
                 }}
               >
-                <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
+                <div className="lp-modal-panel w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
                   <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
                     <h2 className="text-base font-semibold text-zinc-100">
                       {editing ? 'Edit Bookmark' : 'Add Bookmark'}

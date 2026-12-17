@@ -113,7 +113,7 @@ function ArticleCard({
       href={safeHref}
       target="_blank"
       rel="noopener noreferrer"
-      className="lp-card group flex flex-col overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900/75 transition hover:border-zinc-700"
+      className="lp-card group flex flex-1 flex-col overflow-hidden rounded-2xl border border-zinc-800/80 bg-zinc-900/75 transition hover:border-zinc-700"
     >
       {hasImage && (
         <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-zinc-800/70 bg-zinc-950">
@@ -212,6 +212,7 @@ function ArticleCard({
 export default function RssFeedView({
   session,
   initialData = {},
+  onDataChange,
   initialPreferences = {},
   systemSettings = {},
 }) {
@@ -273,6 +274,27 @@ export default function RssFeedView({
     const timer = setInterval(() => setNowMs(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    onDataChange?.({
+      categories,
+      feeds,
+      articles,
+      savedArticles,
+      savedKeys: Array.from(savedKeys),
+      lastUpdatedAt,
+      retentionDays,
+    });
+  }, [
+    categories,
+    feeds,
+    articles,
+    savedArticles,
+    savedKeys,
+    lastUpdatedAt,
+    retentionDays,
+    onDataChange,
+  ]);
 
   // Reset activeSubTab to 'all' if selected category is deleted
   useEffect(() => {
@@ -731,14 +753,14 @@ export default function RssFeedView({
                           <span
                             aria-hidden="true"
                             style={{ background: 'var(--lp-accent-bar)' }}
-                            className="pointer-events-none absolute -inset-x-0.5 bottom-0 h-1.5 rounded-full opacity-55 blur-xs"
+                            className="lp-fade-up pointer-events-none absolute -inset-x-0.5 bottom-0 h-1.5 rounded-full opacity-55 blur-xs"
                           />
                           <span
                             style={{
                               background: 'var(--lp-accent-bar)',
                               boxShadow: 'var(--lp-accent-glow)',
                             }}
-                            className="absolute inset-x-0 bottom-0 h-[2px] rounded-full"
+                            className="lp-fade-up absolute inset-x-0 bottom-0 h-[2px] rounded-full"
                           />
                         </>
                       )}
@@ -865,24 +887,32 @@ export default function RssFeedView({
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {visibleArticles.map((article) => {
+              <div
+                key={String(activeSubTab)}
+                className="lp-fade-up grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+              >
+                {visibleArticles.map((article, articleIdx) => {
                   const key = article.dedupe_key || article.url;
                   const catName =
                     activeSubTab === 'all' && article.category_id
                       ? categoryNameById.get(article.category_id) || ''
                       : '';
                   return (
-                    <ArticleCard
+                    <div
                       key={`${activeSubTab}-${article.id}-${key}`}
-                      article={article}
-                      categoryName={catName}
-                      isSaved={savedKeys.has(key)}
-                      textScale={textScale}
-                      uiScale={uiScale}
-                      nowMs={nowMs}
-                      onToggleSave={handleToggleSave}
-                    />
+                      style={{ '--lp-idx': articleIdx }}
+                      className="lp-stagger-item flex flex-col"
+                    >
+                      <ArticleCard
+                        article={article}
+                        categoryName={catName}
+                        isSaved={savedKeys.has(key)}
+                        textScale={textScale}
+                        uiScale={uiScale}
+                        nowMs={nowMs}
+                        onToggleSave={handleToggleSave}
+                      />
+                    </div>
                   );
                 })}
               </div>
@@ -890,8 +920,8 @@ export default function RssFeedView({
 
             {/* Modal 1: Add Feed */}
             {addFeedOpen && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-                <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
+              <div className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+                <div className="lp-modal-panel w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-semibold text-zinc-100">
                       Add RSS / Atom Feed
@@ -984,8 +1014,8 @@ export default function RssFeedView({
 
             {/* Modal 2: Manage Categories */}
             {catModalOpen && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-                <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
+              <div className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+                <div className="lp-modal-panel w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-base font-semibold text-zinc-100">
@@ -1145,8 +1175,8 @@ export default function RssFeedView({
 
             {/* Modal 3: Manage Feeds */}
             {feedsModalOpen && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-                <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
+              <div className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+                <div className="lp-modal-panel flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-base font-semibold text-zinc-100">

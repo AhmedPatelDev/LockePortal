@@ -36,7 +36,7 @@ export default function ProfileMenu({ session, uiScale = 1 }) {
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full right-0 mb-2.5 w-52 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-md"
+          className="lp-popover-enter absolute bottom-full right-0 mb-2.5 w-52 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2 border-b border-zinc-800/90 px-3 py-2">
             <span
@@ -84,7 +84,7 @@ export default function ProfileMenu({ session, uiScale = 1 }) {
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
         style={{ width: `${buttonPx}px`, height: `${buttonPx}px` }}
-        className="flex cursor-pointer items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 text-zinc-400 shadow-lg shadow-black/30 backdrop-blur-md transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-600"
+        className="flex cursor-pointer items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 text-zinc-400 shadow-lg shadow-black/30 backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100 active:scale-95 focus:outline-none focus:ring-2 focus:ring-zinc-600"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"

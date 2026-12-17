@@ -170,8 +170,16 @@ function getTileScaleKey(w, effectiveH, itemCount, isTightRow) {
 export function TelemetryCardBody({ card, telemetry }) {
   if (!telemetry) {
     return (
-      <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
-        Loading system telemetry...
+      <div className="grid h-full grid-cols-2 gap-1.5">
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+          >
+            <div className="h-2.5 w-10 rounded bg-zinc-800/80" />
+            <div className="mt-2 h-3.5 w-14 rounded bg-zinc-800/90" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -227,7 +235,7 @@ export function TelemetryCardBody({ card, telemetry }) {
   const showDetail = !isTightRow && effectiveH >= 1.5;
 
   return (
-    <div className="flex h-full flex-col gap-1.5">
+    <div key="ready" className="lp-fade-up flex h-full flex-col gap-1.5">
       {!isTightRow && (
         <div className="flex shrink-0 items-center justify-between font-mono text-[10px] text-zinc-500">
           <span>Uptime {formatUptime(telemetry.uptime)}</span>
@@ -311,8 +319,16 @@ export function TelemetryCardBody({ card, telemetry }) {
 export function ServiceHealthCardBody({ card, serviceHealth }) {
   if (!serviceHealth) {
     return (
-      <div className="flex h-full items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-500">
-        Loading service health...
+      <div className="grid h-full grid-cols-3 gap-1.5">
+        {[0, 1, 2].map((idx) => (
+          <div
+            key={idx}
+            className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+          >
+            <div className="h-2.5 w-12 rounded bg-zinc-800/80" />
+            <div className="mt-2 h-4 w-8 rounded bg-zinc-800/90" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -332,7 +348,7 @@ export function ServiceHealthCardBody({ card, serviceHealth }) {
   const kpiColClass = w <= 2 && effectiveH >= 3 ? 'grid-cols-1' : 'grid-cols-3';
 
   return (
-    <div className="flex h-full flex-col gap-1.5">
+    <div key="ready" className="lp-fade-up flex h-full flex-col gap-1.5">
       {!isTightRow && (
         <div className="flex shrink-0 items-center justify-between font-mono text-[10px]">
           <span className="text-zinc-500">
@@ -506,8 +522,16 @@ export function IntegrationCardBody({
           {result.error || 'Failed to fetch metrics.'}
         </div>
       ) : !result ? (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">
-          Fetching metrics...
+        <div className="grid flex-1 grid-cols-2 gap-1.5">
+          {[0, 1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="lp-shimmer flex flex-col justify-center rounded-lg border border-zinc-800/70 px-2.5 py-2"
+            >
+              <div className="h-2 w-12 rounded bg-zinc-800/80" />
+              <div className="mt-1.5 h-3.5 w-10 rounded bg-zinc-800/90" />
+            </div>
+          ))}
         </div>
       ) : metrics.length === 0 ? (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-2.5 py-1.5 text-[11px] text-zinc-500">

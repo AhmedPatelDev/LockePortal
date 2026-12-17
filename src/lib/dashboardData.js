@@ -9,11 +9,7 @@ import { getRssSnapshotForUser, startRssPoller } from '@/lib/rss';
 import { getSystemTelemetry } from '@/lib/telemetry';
 import { fetchIntegrationWidgetData, getWidgetProvider } from '@/lib/widgets';
 
-/**
- * Load the full per-admin Dashboard payload, fetching only the live telemetry,
- * service health, and integrations actually referenced by this admin's cards.
- */
-export async function loadAdminDashboardPayload(session) {
+function buildDashboardStaticContext(session) {
   const userSub = session?.sub;
   const cards = listAdminDashboardCards(userSub);
 
@@ -117,31 +113,79 @@ export async function loadAdminDashboardPayload(session) {
     startRssPoller();
   }
 
-  const [telemetry, serviceHealth, integrationResults] = await Promise.all([
-    needsTelemetry ? getSystemTelemetry() : Promise.resolve(null),
-    needsHealthSummary ? getHealthSummary(allApps) : Promise.resolve(null),
-    Promise.all(
-      integrationRowsToFetch.map(async (row) => [
-        String(row.id),
-        await fetchIntegrationWidgetData(row),
-      ])
-    ),
-  ]);
-
   const healthMap = needsAppHealth ? getAppHealthMap(allApps) : {};
   const bookmarks = listBookmarksByUser(userSub);
   const rss = getRssSnapshotForUser(userSub);
 
   return {
     cards,
-    telemetry,
-    serviceHealth,
-    healthMap,
-    integrations: Object.fromEntries(integrationResults),
-    availableIntegrations,
+    allApps,
     apps,
+    availableIntegrations,
+    needsTelemetry,
+    needsHealthSummary,
+    integrationRowsToFetch,
+    healthMap,
     bookmarks,
     rss,
+  };
+}
+
+/**
+ * Synchronously build the instant local Dashboard payload from SQLite + cached health
+ * so SSR and initial mount render at 0ms while live metrics hydrate asynchronously.
+ */
+export function loadAdminDashboardFastPayload(session) {
+  const ctx = buildDashboardStaticContext(session);
+  const hasLiveSources =
+    ctx.needsTelemetry ||
+    ctx.needsHealthSummary ||
+    ctx.integrationRowsToFetch.length > 0;
+
+  return {
+    cards: ctx.cards,
+    telemetry: null,
+    serviceHealth: null,
+    healthMap: ctx.healthMap,
+    integrations: {},
+    availableIntegrations: ctx.availableIntegrations,
+    apps: ctx.apps,
+    bookmarks: ctx.bookmarks,
+    rss: ctx.rss,
+    fetchedAt: null,
+    isHydratingLive: hasLiveSources,
+  };
+}
+
+/**
+ * Load the full per-admin Dashboard payload, fetching only the live telemetry,
+ * service health, and integrations actually referenced by this admin's cards.
+ */
+export async function loadAdminDashboardPayload(session) {
+  const ctx = buildDashboardStaticContext(session);
+
+  const [telemetry, serviceHealth, integrationResults] = await Promise.all([
+    ctx.needsTelemetry ? getSystemTelemetry() : Promise.resolve(null),
+    ctx.needsHealthSummary ? getHealthSummary(ctx.allApps) : Promise.resolve(null),
+    Promise.all(
+      ctx.integrationRowsToFetch.map(async (row) => [
+        String(row.id),
+        await fetchIntegrationWidgetData(row),
+      ])
+    ),
+  ]);
+
+  return {
+    cards: ctx.cards,
+    telemetry,
+    serviceHealth,
+    healthMap: ctx.healthMap,
+    integrations: Object.fromEntries(integrationResults),
+    availableIntegrations: ctx.availableIntegrations,
+    apps: ctx.apps,
+    bookmarks: ctx.bookmarks,
+    rss: ctx.rss,
     fetchedAt: Date.now(),
+    isHydratingLive: false,
   };
 }

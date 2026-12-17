@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import ParticleBackground from '@/components/ParticleBackground';
 import PrimaryTabs from '@/components/PrimaryTabs';
 import ProfileMenu from '@/components/ProfileMenu';
@@ -10,6 +10,12 @@ import {
   getContainerWidthClass,
   resolveContainerMargin,
 } from '@/lib/layout';
+
+export const WorkspaceContext = createContext(null);
+
+export function useWorkspaceContext() {
+  return useContext(WorkspaceContext);
+}
 
 export default function WorkspaceShell({
   session,
@@ -22,6 +28,7 @@ export default function WorkspaceShell({
   searchPlaceholder,
   children,
 }) {
+  const workspaceCtx = useWorkspaceContext();
   const [preferences, setPreferences] = useState(initialPreferences);
 
   useEffect(() => {
@@ -29,13 +36,34 @@ export default function WorkspaceShell({
   }, [initialPreferences]);
 
   useEffect(() => {
-    const customTitle = (preferences?.page_title || '').trim();
-    document.title = customTitle || 'Home';
-  }, [preferences?.page_title]);
+    if (!workspaceCtx) return;
+    workspaceCtx.registerTabHandlers(activeTab, {
+      searchPlaceholder,
+      onSearchSubmit,
+    });
+  }, [workspaceCtx, activeTab, searchPlaceholder, onSearchSubmit]);
 
   useEffect(() => {
+    if (!workspaceCtx) return;
+    if (workspaceCtx.activeTab === activeTab && workspaceCtx.query !== query) {
+      onQueryChange?.(workspaceCtx.query);
+    }
+  }, [workspaceCtx, activeTab, query, onQueryChange]);
+
+  useEffect(() => {
+    if (workspaceCtx) return;
+    const customTitle = (preferences?.page_title || '').trim();
+    document.title = customTitle || 'Home';
+  }, [workspaceCtx, preferences?.page_title]);
+
+  useEffect(() => {
+    if (workspaceCtx) return;
     document.documentElement.dataset.theme = preferences?.theme || 'dark';
-  }, [preferences?.theme]);
+  }, [workspaceCtx, preferences?.theme]);
+
+  if (workspaceCtx) {
+    return <>{children(workspaceCtx.preferences)}</>;
+  }
 
   const gridMargin = resolveContainerMargin(preferences, activeTab);
   const uiScale = Number(preferences?.ui_scale) || 1;
