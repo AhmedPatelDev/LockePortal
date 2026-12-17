@@ -6,8 +6,8 @@ node_modules/
 out/
 
 # Local SQLite database & secret key
-data/
-data-mock/
+/data/
+/data-mock/
 *.db
 *.db-wal
 *.db-shm
