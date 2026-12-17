@@ -3,6 +3,7 @@ import {
   inspectCaddyfile,
   readBaseCaddyfile,
 } from '@/lib/caddy';
+import { formatActiveRoutes } from '@/lib/caddyParser';
 import {
   getCaddySettings,
   getDockerSettings,
@@ -47,6 +48,7 @@ export function loadAdminSettingsData() {
       baseReadError: baseRead.ok ? null : baseRead.error,
       file: inspectCaddyfile(caddySettings.filePath),
       activeRoutesCount: activeApps.length,
+      activeRoutes: formatActiveRoutes(activeApps),
       compiledPreview: compileCaddyfile(baseRead.content || '', activeApps),
     },
     initialDocker: {

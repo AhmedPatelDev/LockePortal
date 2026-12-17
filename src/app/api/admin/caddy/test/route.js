@@ -7,6 +7,7 @@ import {
   readBaseCaddyfile,
   testCaddyConnection,
 } from '@/lib/caddy';
+import { formatActiveRoutes } from '@/lib/caddyParser';
 import { getCaddySettings, listActiveCaddyApps } from '@/lib/db';
 
 export async function POST(request) {
@@ -38,6 +39,7 @@ export async function POST(request) {
     baseReadError: baseRead.ok ? null : baseRead.error,
     file: fileInfo,
     activeRoutesCount: activeApps.length,
+    activeRoutes: formatActiveRoutes(activeApps),
     compiledPreview: compileCaddyfile(baseRead.content || '', activeApps),
   };
 

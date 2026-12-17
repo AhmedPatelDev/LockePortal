@@ -1,5 +1,7 @@
 'use client';
 
+import CaddyInspectorSection from '@/components/settings/CaddyInspectorSection';
+
 import { useEffect, useRef, useState } from 'react';
 
 export default function AdminCaddyPanel({ initialCaddy }) {
@@ -24,8 +26,8 @@ export default function AdminCaddyPanel({ initialCaddy }) {
   const [activeRoutesCount, setActiveRoutesCount] = useState(
     initialCaddy?.activeRoutesCount || 0
   );
-  const [compiledPreview, setCompiledPreview] = useState(
-    initialCaddy?.compiledPreview || ''
+  const [activeRoutes, setActiveRoutes] = useState(
+    Array.isArray(initialCaddy?.activeRoutes) ? initialCaddy.activeRoutes : []
   );
 
   const [testing, setTesting] = useState(false);
@@ -79,8 +81,8 @@ export default function AdminCaddyPanel({ initialCaddy }) {
         if (typeof data.activeRoutesCount === 'number') {
           setActiveRoutesCount(data.activeRoutesCount);
         }
-        if (typeof data.compiledPreview === 'string') {
-          setCompiledPreview(data.compiledPreview);
+        if (Array.isArray(data.activeRoutes)) {
+          setActiveRoutes(data.activeRoutes);
         }
       } catch {
         // Keep initial SSR props on transient network error
@@ -119,9 +121,6 @@ export default function AdminCaddyPanel({ initialCaddy }) {
         if (!editorDirty && typeof data.baseCaddyfile === 'string') {
           setBaseCaddyfile(data.baseCaddyfile);
           setSavedBaseCaddyfile(data.baseCaddyfile);
-          if (typeof data.compiledPreview === 'string') {
-            setCompiledPreview(data.compiledPreview);
-          }
           fileNote = `Loaded Base Caddyfile from ${data.file.path}.`;
         } else if (editorDirty) {
           fileNote = `Found Caddyfile at ${data.file.path} (kept your unsaved editor edits).`;
@@ -130,11 +129,15 @@ export default function AdminCaddyPanel({ initialCaddy }) {
         if (!editorDirty && typeof data.baseCaddyfile === 'string') {
           setBaseCaddyfile(data.baseCaddyfile);
           setSavedBaseCaddyfile(data.baseCaddyfile);
-          if (typeof data.compiledPreview === 'string') {
-            setCompiledPreview(data.compiledPreview);
-          }
         }
         fileNote = `No Caddyfile found at ${data.file.path} yet.`;
+      }
+
+      if (Array.isArray(data.activeRoutes)) {
+        setActiveRoutes(data.activeRoutes);
+      }
+      if (typeof data.activeRoutesCount === 'number') {
+        setActiveRoutesCount(data.activeRoutesCount);
       }
 
       const apiOk = res.ok && data.ok;
@@ -195,6 +198,9 @@ export default function AdminCaddyPanel({ initialCaddy }) {
       if (typeof data.activeRoutesCount === 'number') {
         setActiveRoutesCount(data.activeRoutesCount);
       }
+      if (Array.isArray(data.activeRoutes)) {
+        setActiveRoutes(data.activeRoutes);
+      }
 
       let message = 'Caddy integration settings saved.';
       if (editorDirty) {
@@ -204,9 +210,6 @@ export default function AdminCaddyPanel({ initialCaddy }) {
         if (typeof data.baseCaddyfile === 'string') {
           setBaseCaddyfile(data.baseCaddyfile);
           setSavedBaseCaddyfile(data.baseCaddyfile);
-        }
-        if (typeof data.compiledPreview === 'string') {
-          setCompiledPreview(data.compiledPreview);
         }
         if (data.baseReadError) {
           message = `Caddy integration settings saved, but the Caddyfile could not be read: ${data.baseReadError}`;
@@ -251,12 +254,12 @@ export default function AdminCaddyPanel({ initialCaddy }) {
       if (typeof data.activeRoutesCount === 'number') {
         setActiveRoutesCount(data.activeRoutesCount);
       }
+      if (Array.isArray(data.activeRoutes)) {
+        setActiveRoutes(data.activeRoutes);
+      }
       if (typeof data.baseCaddyfile === 'string') {
         setBaseCaddyfile(data.baseCaddyfile);
         setSavedBaseCaddyfile(data.baseCaddyfile);
-      }
-      if (typeof data.compiledPreview === 'string') {
-        setCompiledPreview(data.compiledPreview);
       }
 
       if (data.baseReadError) {
@@ -323,11 +326,11 @@ export default function AdminCaddyPanel({ initialCaddy }) {
         setBaseCaddyfile(data.baseCaddyfile);
         setSavedBaseCaddyfile(data.baseCaddyfile);
       }
-      if (typeof data.compiledPreview === 'string') {
-        setCompiledPreview(data.compiledPreview);
-      }
       if (typeof data.activeRoutesCount === 'number') {
         setActiveRoutesCount(data.activeRoutesCount);
+      }
+      if (Array.isArray(data.activeRoutes)) {
+        setActiveRoutes(data.activeRoutes);
       }
       if (data.file) setFileInfo(data.file);
       setBaseReadError(null);
@@ -385,8 +388,8 @@ export default function AdminCaddyPanel({ initialCaddy }) {
       if (typeof data.activeRoutesCount === 'number') {
         setActiveRoutesCount(data.activeRoutesCount);
       }
-      if (typeof data.compiledPreview === 'string') {
-        setCompiledPreview(data.compiledPreview);
+      if (Array.isArray(data.activeRoutes)) {
+        setActiveRoutes(data.activeRoutes);
       }
       if (!editorDirty && typeof data.baseCaddyfile === 'string') {
         setBaseCaddyfile(data.baseCaddyfile);
@@ -707,18 +710,14 @@ export default function AdminCaddyPanel({ initialCaddy }) {
           placeholder={`{\n  email admin@example.com\n}\n\nportal.example.com {\n  reverse_proxy lockeportal:3000\n}`}
           className="mt-4 w-full rounded-xl border border-zinc-800 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-100 placeholder-zinc-600 focus:border-zinc-600 focus:outline-none"
         />
-
-        {compiledPreview && (
-          <details className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-            <summary className="cursor-pointer font-mono text-xs text-zinc-400 hover:text-zinc-200">
-              Preview Compiled Caddyfile ({activeRoutesCount} managed routes)
-            </summary>
-            <pre className="mt-3 overflow-x-auto font-mono text-[11px] leading-relaxed text-zinc-300">
-              {compiledPreview}
-            </pre>
-          </details>
-        )}
       </div>
+
+      <CaddyInspectorSection
+        baseCaddyfile={baseCaddyfile}
+        activeRoutes={activeRoutes}
+        editorDirty={editorDirty}
+        filePath={savedSettings.filePath || filePath}
+      />
     </div>
   );
 }

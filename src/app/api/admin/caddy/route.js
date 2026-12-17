@@ -7,6 +7,7 @@ import {
   readBaseCaddyfile,
   saveCompiledCaddyfile,
 } from '@/lib/caddy';
+import { formatActiveRoutes } from '@/lib/caddyParser';
 import {
   getCaddySettings,
   listActiveCaddyApps,
@@ -25,12 +26,7 @@ function buildSettingsSnapshot(settings) {
     baseReadError: baseRead.ok ? null : baseRead.error,
     file: fileInfo,
     activeRoutesCount: activeApps.length,
-    activeRoutes: activeApps.map((a) => ({
-      id: a.id,
-      name: a.name,
-      section: a.section,
-      caddy_config: a.caddy_config,
-    })),
+    activeRoutes: formatActiveRoutes(activeApps),
     compiledPreview,
   };
 }
@@ -146,6 +142,7 @@ export async function POST(request) {
       backupPath: result.backupPath,
       warnings: result.warnings || [],
       activeRoutesCount: activeApps.length,
+      activeRoutes: formatActiveRoutes(activeApps),
       compiledPreview: result.compiled,
     });
   }
@@ -188,6 +185,7 @@ export async function POST(request) {
       backupPath: result.backupPath,
       warnings: result.warnings || [],
       activeRoutesCount: activeApps.length,
+      activeRoutes: formatActiveRoutes(activeApps),
       compiledPreview: result.compiled,
     });
   }
@@ -219,6 +217,7 @@ export async function POST(request) {
       baseReadError: baseRead.ok ? null : baseRead.error,
       file: inspectCaddyfile(savedSettings.filePath),
       activeRoutesCount: activeApps.length,
+      activeRoutes: formatActiveRoutes(activeApps),
       compiledPreview: compileCaddyfile(effectiveBase, activeApps),
       reloaded: false,
     });
@@ -259,6 +258,7 @@ export async function POST(request) {
     backupPath: result.backupPath,
     warnings: result.warnings || [],
     activeRoutesCount: activeApps.length,
+    activeRoutes: formatActiveRoutes(activeApps),
     compiledPreview: result.compiled,
   });
 }
