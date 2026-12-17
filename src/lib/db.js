@@ -17,6 +17,7 @@ import {
   clampGridY,
   clampRowSpan,
   findFirstFreeSlot,
+  resolveOverlappingCards,
 } from '@/lib/dashboard';
 import {
   TAB_MARGIN_IDS,
@@ -269,7 +270,6 @@ export function getDb() {
       created_at TEXT,
       updated_at TEXT
     );
-    CREATE INDEX IF NOT EXISTS idx_admin_dashboard_cards_user ON admin_dashboard_cards(user_sub, grid_y ASC, grid_x ASC, id ASC);
   `);
 
   // Idempotent migration for Stage 1 databases missing users.preferences_json
@@ -297,6 +297,9 @@ export function getDb() {
   if (!dashCardCols.some((c) => c.name === 'grid_y')) {
     db.exec('ALTER TABLE admin_dashboard_cards ADD COLUMN grid_y INTEGER NOT NULL DEFAULT -1;');
   }
+  db.exec(
+    'CREATE INDEX IF NOT EXISTS idx_admin_dashboard_cards_user ON admin_dashboard_cards(user_sub, grid_y ASC, grid_x ASC, id ASC);'
+  );
   const unplacedCards = db
     .prepare(
       'SELECT * FROM admin_dashboard_cards WHERE grid_x < 0 OR grid_y < 0 ORDER BY user_sub ASC, sort_order ASC, id ASC'
@@ -336,6 +339,30 @@ export function getDb() {
       }
     });
     migrateCoordsTx();
+  }
+
+  // Repair any pre-existing overlapping or out-of-bounds cards without moving valid widgets
+  const allDashCards = db
+    .prepare('SELECT * FROM admin_dashboard_cards ORDER BY id ASC')
+    .all();
+  if (allDashCards.length > 1) {
+    const byUser = new Map();
+    for (const row of allDashCards) {
+      if (!byUser.has(row.user_sub)) byUser.set(row.user_sub, []);
+      byUser.get(row.user_sub).push(row);
+    }
+    const repairTx = db.transaction(() => {
+      const fixStmt = db.prepare(
+        'UPDATE admin_dashboard_cards SET grid_x = ?, grid_y = ? WHERE id = ?'
+      );
+      for (const rows of byUser.values()) {
+        const { relocated } = resolveOverlappingCards(rows, GRID_COLUMNS);
+        for (const item of relocated) {
+          fixStmt.run(item.grid_x, item.grid_y, item.id);
+        }
+      }
+    });
+    repairTx();
   }
 
   // Seed built-in dashboard widgets once if absent
@@ -1535,36 +1562,22 @@ export function createAdminDashboardCard(userSub, input = {}) {
   }
 
   ensureAdminDashboardInitialized(userSub);
-  const existingCards = listAdminDashboardCards(userSub);
   const db = getDb();
-  const maxRow = db
-    .prepare(
-      'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM admin_dashboard_cards WHERE user_sub = ?'
-    )
-    .get(String(userSub));
-  const sortOrder =
-    input.sort_order !== undefined && Number.isFinite(Number(input.sort_order))
-      ? Number(input.sort_order)
-      : (maxRow?.max_order ?? -1) + 1;
 
   const colSpan = clampColSpan(input.col_span, 4);
   const rowSpan = clampRowSpan(input.row_span, 2);
-  const preferredX =
-    input.grid_x !== undefined && input.grid_x !== null && Number.isFinite(Number(input.grid_x))
-      ? Number(input.grid_x)
-      : null;
-  const preferredY =
-    input.grid_y !== undefined && input.grid_y !== null && Number.isFinite(Number(input.grid_y))
-      ? Number(input.grid_y)
-      : null;
-  const slot = findFirstFreeSlot(
-    existingCards,
-    colSpan,
-    rowSpan,
-    GRID_COLUMNS,
-    preferredX,
-    preferredY
-  );
+  const hasPreferredX =
+    input.grid_x !== undefined &&
+    input.grid_x !== null &&
+    input.grid_x !== '' &&
+    Number.isFinite(Number(input.grid_x));
+  const hasPreferredY =
+    input.grid_y !== undefined &&
+    input.grid_y !== null &&
+    input.grid_y !== '' &&
+    Number.isFinite(Number(input.grid_y));
+  const preferredX = hasPreferredX ? Math.trunc(Number(input.grid_x)) : null;
+  const preferredY = hasPreferredY ? Math.trunc(Number(input.grid_y)) : null;
 
   const collapsed = input.collapsed ? 1 : 0;
   const title =
@@ -1575,29 +1588,78 @@ export function createAdminDashboardCard(userSub, input = {}) {
       : {};
   const now = new Date().toISOString();
 
-  const info = db
-    .prepare(
-      `INSERT INTO admin_dashboard_cards (
-        user_sub, card_type, title, config_json, col_span, row_span,
-        grid_x, grid_y, collapsed, sort_order, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      String(userSub),
-      cardType,
-      title,
-      JSON.stringify(config),
-      colSpan,
-      rowSpan,
-      slot.x,
-      slot.y,
-      collapsed,
-      sortOrder,
-      now,
-      now
-    );
+  const insertTx = db.transaction(() => {
+    const existingCards = db
+      .prepare(
+        'SELECT * FROM admin_dashboard_cards WHERE user_sub = ? ORDER BY grid_y ASC, grid_x ASC, id ASC'
+      )
+      .all(String(userSub))
+      .map(formatAdminDashboardCardRow);
 
-  return getAdminDashboardCardById(info.lastInsertRowid, userSub);
+    const maxRow = db
+      .prepare(
+        'SELECT COALESCE(MAX(sort_order), -1) AS max_order FROM admin_dashboard_cards WHERE user_sub = ?'
+      )
+      .get(String(userSub));
+    const sortOrder =
+      input.sort_order !== undefined && Number.isFinite(Number(input.sort_order))
+        ? Number(input.sort_order)
+        : (maxRow?.max_order ?? -1) + 1;
+
+    // Only accept preferred (x, y) if strictly free & in bounds; otherwise pick the first empty space
+    const preferredValid =
+      preferredX !== null &&
+      preferredY !== null &&
+      canPlaceRect(
+        existingCards,
+        { x: preferredX, y: preferredY, w: colSpan, h: rowSpan },
+        null,
+        GRID_COLUMNS
+      );
+
+    const slot = preferredValid
+      ? { x: preferredX, y: preferredY }
+      : findFirstFreeSlot(existingCards, colSpan, rowSpan, GRID_COLUMNS, null, null);
+
+    if (
+      !canPlaceRect(
+        existingCards,
+        { x: slot.x, y: slot.y, w: colSpan, h: rowSpan },
+        null,
+        GRID_COLUMNS
+      )
+    ) {
+      const err = new Error('Unable to find a non-overlapping grid slot for this widget.');
+      err.code = 'GRID_COLLISION';
+      throw err;
+    }
+
+    const info = db
+      .prepare(
+        `INSERT INTO admin_dashboard_cards (
+          user_sub, card_type, title, config_json, col_span, row_span,
+          grid_x, grid_y, collapsed, sort_order, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        String(userSub),
+        cardType,
+        title,
+        JSON.stringify(config),
+        colSpan,
+        rowSpan,
+        slot.x,
+        slot.y,
+        collapsed,
+        sortOrder,
+        now,
+        now
+      );
+
+    return getAdminDashboardCardById(info.lastInsertRowid, userSub);
+  });
+
+  return insertTx();
 }
 
 export function updateAdminDashboardCard(id, userSub, patch = {}) {

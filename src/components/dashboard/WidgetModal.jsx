@@ -17,10 +17,12 @@ import {
   METRIC_ACCENTS,
   SIZE_PRESETS,
   VALID_CARD_TYPES,
+  canPlaceRect,
   clampColSpan,
   clampGridX,
   clampGridY,
   clampRowSpan,
+  findFirstFreeSlot,
 } from '@/lib/dashboard';
 
 function makeDefaultConfig(cardType, data) {
@@ -214,6 +216,7 @@ export default function WidgetModal({
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (saving) return;
     setSaving(true);
     setError('');
     try {
@@ -227,9 +230,27 @@ export default function WidgetModal({
         row_span: nextH,
         config,
       };
-      if (gridX !== null && gridY !== null) {
+      if (mode === 'edit' && gridX !== null && gridY !== null) {
         payload.grid_x = clampGridX(gridX, nextW);
         payload.grid_y = clampGridY(gridY);
+      } else if (
+        mode === 'add' &&
+        initialSlot?.grid_x !== undefined &&
+        initialSlot?.grid_y !== undefined &&
+        canPlaceRect(
+          data?.cards || [],
+          {
+            x: initialSlot.grid_x,
+            y: initialSlot.grid_y,
+            w: nextW,
+            h: nextH,
+          },
+          null,
+          GRID_COLUMNS
+        )
+      ) {
+        payload.grid_x = initialSlot.grid_x;
+        payload.grid_y = initialSlot.grid_y;
       }
       await onSave(payload);
     } catch (err) {
@@ -1371,7 +1392,7 @@ export default function WidgetModal({
                     />
                   </div>
 
-                  {(mode === 'edit' || (gridX !== null && gridY !== null)) && (
+                  {(mode === 'edit' && gridX !== null && gridY !== null) && (
                     <>
                       <div>
                         <label className="block text-[11px] font-medium text-zinc-400">
@@ -1381,7 +1402,7 @@ export default function WidgetModal({
                           type="number"
                           min={1}
                           max={Math.max(1, GRID_COLUMNS - clampColSpan(colSpan) + 1)}
-                          value={(gridX ?? 0) + 1}
+                          value={clampGridX(gridX, colSpan) + 1}
                           onChange={(e) =>
                             setGridX(
                               clampGridX(Number(e.target.value) - 1, colSpan)
@@ -1399,7 +1420,7 @@ export default function WidgetModal({
                           type="number"
                           min={1}
                           max={200}
-                          value={(gridY ?? 0) + 1}
+                          value={clampGridY(gridY) + 1}
                           onChange={(e) =>
                             setGridY(clampGridY(Number(e.target.value) - 1))
                           }
@@ -1409,6 +1430,42 @@ export default function WidgetModal({
                     </>
                   )}
                 </div>
+
+                {mode === 'add' &&
+                  (() => {
+                    const nextW = clampColSpan(colSpan, 4);
+                    const nextH = clampRowSpan(rowSpan, 2);
+                    const existing = data?.cards || [];
+                    const clickedFits =
+                      initialSlot?.grid_x !== undefined &&
+                      initialSlot?.grid_y !== undefined &&
+                      canPlaceRect(
+                        existing,
+                        {
+                          x: initialSlot.grid_x,
+                          y: initialSlot.grid_y,
+                          w: nextW,
+                          h: nextH,
+                        },
+                        null,
+                        GRID_COLUMNS
+                      );
+                    const target = findFirstFreeSlot(
+                      existing,
+                      nextW,
+                      nextH,
+                      GRID_COLUMNS,
+                      clickedFits ? initialSlot.grid_x : null,
+                      clickedFits ? initialSlot.grid_y : null
+                    );
+                    return (
+                      <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/60 px-3 py-2 font-mono text-[11px] text-zinc-400">
+                        {clickedFits
+                          ? `Placing at selected cell: Col ${target.x + 1}, Row ${target.y + 1}`
+                          : `Will place in first empty space: Col ${target.x + 1}, Row ${target.y + 1}`}
+                      </div>
+                    );
+                  })()}
               </div>
 
               {/* Card Chrome / Appearance */}

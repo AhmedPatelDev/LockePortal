@@ -157,6 +157,12 @@ export default function DashboardClient({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Failed to create card.');
+      if (json.card) {
+        setData((prev) => ({
+          ...prev,
+          cards: [...(prev.cards || []), json.card],
+        }));
+      }
     }
     setModalState(null);
     await fetchData();
@@ -660,6 +666,7 @@ export default function DashboardClient({
                   display: 'grid',
                   gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
                   gridTemplateRows: `repeat(${totalRows}, ${GRID_ROW_HEIGHT}px)`,
+                  gridAutoRows: `${GRID_ROW_HEIGHT}px`,
                   gap: `${GRID_GAP}px`,
                 }}
                 className="relative select-none"
@@ -773,7 +780,7 @@ export default function DashboardClient({
                       }}
                       className={`${
                         !hideBorder && !transparentBg ? 'lp-panel ' : ''
-                      }group/card relative flex flex-col overflow-hidden rounded-xl border transition-colors ${
+                      }group/card relative min-w-0 min-h-0 flex flex-col overflow-hidden rounded-xl border transition-colors ${
                         card.collapsed ? 'self-start' : 'h-full'
                       } ${isFrameless && !customizing ? 'p-1' : isNarrow ? 'p-2' : 'p-3'} ${
                         transparentBg && !customizing && !isDraggingThis
@@ -781,7 +788,7 @@ export default function DashboardClient({
                           : 'bg-zinc-900/85'
                       } ${
                         hideBorder && !customizing && !isDraggingThis && !isResizingThis
-                          ? 'lp-borderless border-transparent'
+                          ? 'z-10 lp-borderless border-transparent'
                           : isDraggingThis
                             ? 'z-40 scale-[1.01] border-sky-400/80 shadow-2xl shadow-black/70'
                             : isResizingThis

@@ -325,6 +325,41 @@ export function findFirstFreeSlot(
 }
 
 /**
+ * Scan placed cards (ordered oldest-first by id) and relocate any card that is
+ * out-of-bounds or overlapping an earlier card into the first available free slot.
+ */
+export function resolveOverlappingCards(cards = [], cols = GRID_COLUMNS) {
+  const ordered = [...(cards || [])].sort(
+    (a, b) => Number(a.id || 0) - Number(b.id || 0)
+  );
+  const placed = [];
+  const relocated = [];
+
+  for (const card of ordered) {
+    const w = clampColSpan(card.col_span, 4);
+    const h = clampRowSpan(card.row_span, 2);
+    const rawX = Number(card.grid_x);
+    const rawY = Number(card.grid_y);
+    const candidate = { x: rawX, y: rawY, w, h };
+
+    if (
+      Number.isInteger(rawX) &&
+      Number.isInteger(rawY) &&
+      canPlaceRect(placed, candidate, null, cols)
+    ) {
+      placed.push({ ...card, col_span: w, row_span: h, grid_x: rawX, grid_y: rawY });
+    } else {
+      const slot = findFirstFreeSlot(placed, w, h, cols);
+      const fixed = { ...card, col_span: w, row_span: h, grid_x: slot.x, grid_y: slot.y };
+      placed.push(fixed);
+      relocated.push({ id: card.id, grid_x: slot.x, grid_y: slot.y });
+    }
+  }
+
+  return { cards: placed, relocated };
+}
+
+/**
  * Compute how many row tracks the desktop 2D grid canvas should render.
  */
 export function getGridTotalRows(cards = [], extraRows = 2, minRows = 6) {
