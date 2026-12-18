@@ -109,9 +109,9 @@ export default function WorkspaceShell({
           />
         </div>
 
-        <div className="relative mt-5 flex min-h-0 flex-1 flex-col">
+        <div className="relative mt-6 flex min-h-0 flex-1 flex-col">
           {showCornerBrackets && <CornerFrameBrackets />}
-          <main className="lp-scroll min-h-0 flex-1 overflow-y-auto overflow-x-clip pt-3 pb-16">
+          <main className="lp-scroll lp-inner-scroll min-h-0 flex-1 overflow-y-auto overflow-x-clip pt-6 pb-16">
             {children(preferences)}
           </main>
         </div>

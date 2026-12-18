@@ -39,7 +39,7 @@ export default function CornerFrameBrackets() {
   return (
     <div
       aria-hidden="true"
-      className="lp-corner-frame pointer-events-none absolute inset-y-0 z-20 select-none"
+      className="lp-corner-frame pointer-events-none absolute z-20 select-none"
     >
       {CORNERS.map((corner) => (
         <svg
