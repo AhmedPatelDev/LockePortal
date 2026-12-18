@@ -129,7 +129,7 @@ export default function PortalView({
           <div>
             {/* Admin-only APPS / SERVICES sub-switcher */}
             {isAdmin && (
-              <div className="mb-6 flex items-center gap-5">
+              <div className="mb-7 flex min-h-[38px] items-center gap-6 overflow-visible pt-1 pb-2">
                 {[
                   { id: 'apps', label: 'APPS' },
                   { id: 'services', label: 'SERVICES' },
@@ -144,7 +144,7 @@ export default function PortalView({
                         onSubSectionChange?.(item.id);
                       }}
                       style={{ fontSize: `${(0.75 * uiScale).toFixed(4)}rem` }}
-                      className={`relative cursor-pointer pb-2 font-mono font-semibold tracking-widest transition-colors duration-200 active:scale-[0.97] ${
+                      className={`relative cursor-pointer pb-2.5 font-mono font-semibold tracking-widest transition-colors duration-200 active:scale-[0.97] ${
                         active
                           ? 'text-zinc-100'
                           : 'text-zinc-500 hover:text-zinc-300'

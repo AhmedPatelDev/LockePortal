@@ -339,6 +339,11 @@ export function UserAppearancePanel({
 
   const toggleItems = [
     {
+      key: 'show_corner_brackets',
+      title: 'Show Corner Framing Brackets',
+      desc: 'Display subtle glowing corner framing brackets around the main content area.',
+    },
+    {
       key: 'show_descriptions',
       title: 'Show Card Descriptions',
       desc: 'Display short descriptions under each card title.',

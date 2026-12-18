@@ -46,6 +46,7 @@ export const DEFAULT_USER_PREFERENCES = {
   tab_grid_margins: {},
   show_descriptions: true,
   show_health_dots: true,
+  show_corner_brackets: true,
   ui_scale: 1,
   text_scale: 1,
   icon_scale: 1,
@@ -941,6 +942,10 @@ export function normalizeUserPreferences(raw = {}) {
       typeof src.show_health_dots === 'boolean'
         ? src.show_health_dots
         : DEFAULT_USER_PREFERENCES.show_health_dots,
+    show_corner_brackets:
+      typeof src.show_corner_brackets === 'boolean'
+        ? src.show_corner_brackets
+        : DEFAULT_USER_PREFERENCES.show_corner_brackets,
     ui_scale: clampNumber(
       src.ui_scale,
       0.85,

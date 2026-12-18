@@ -938,11 +938,13 @@ html[data-theme="vaporwave"] .lp-card:hover {
 
 .lp-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(161, 161, 170, 0.25) transparent;
+  scrollbar-color: rgba(161, 161, 170, 0.28) transparent;
+  scrollbar-color: color-mix(in srgb, var(--lp-accent, #a1a1aa) 36%, transparent) transparent;
 }
 
 .lp-scroll:hover {
-  scrollbar-color: rgba(161, 161, 170, 0.5) transparent;
+  scrollbar-color: rgba(161, 161, 170, 0.54) transparent;
+  scrollbar-color: color-mix(in srgb, var(--lp-accent, #a1a1aa) 65%, transparent) transparent;
 }
 
 .lp-scroll::-webkit-scrollbar {
@@ -955,30 +957,59 @@ html[data-theme="vaporwave"] .lp-card:hover {
 }
 
 .lp-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(161, 161, 170, 0.22);
+  background-color: rgba(161, 161, 170, 0.26);
+  background-color: color-mix(in srgb, var(--lp-accent, #a1a1aa) 34%, transparent);
   border-radius: 9999px;
+  transition: background-color 180ms ease;
 }
 
-.lp-scroll:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(161, 161, 170, 0.48);
+.lp-scroll:hover::-webkit-scrollbar-thumb,
+.lp-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(161, 161, 170, 0.54);
+  background-color: color-mix(in srgb, var(--lp-accent, #a1a1aa) 68%, transparent);
 }
 
 html[data-theme="light"] .lp-scroll,
 html[data-theme="paper"] .lp-scroll,
 html[data-theme="catppuccin-latte"] .lp-scroll {
-  scrollbar-color: rgba(63, 63, 70, 0.24) transparent;
+  scrollbar-color: rgba(63, 63, 70, 0.26) transparent;
+  scrollbar-color: color-mix(in srgb, var(--lp-accent, #3f3f46) 38%, transparent) transparent;
 }
 
 html[data-theme="light"] .lp-scroll::-webkit-scrollbar-thumb,
 html[data-theme="paper"] .lp-scroll::-webkit-scrollbar-thumb,
 html[data-theme="catppuccin-latte"] .lp-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(63, 63, 70, 0.22);
+  background-color: rgba(63, 63, 70, 0.24);
+  background-color: color-mix(in srgb, var(--lp-accent, #3f3f46) 36%, transparent);
 }
 
 html[data-theme="light"] .lp-scroll:hover::-webkit-scrollbar-thumb,
 html[data-theme="paper"] .lp-scroll:hover::-webkit-scrollbar-thumb,
 html[data-theme="catppuccin-latte"] .lp-scroll:hover::-webkit-scrollbar-thumb {
-  background-color: rgba(63, 63, 70, 0.46);
+  background-color: rgba(63, 63, 70, 0.48);
+  background-color: color-mix(in srgb, var(--lp-accent, #3f3f46) 66%, transparent);
+}
+
+/* Corner Framing Brackets */
+.lp-corner-frame {
+  left: -6px;
+  right: -6px;
+}
+
+@media (min-width: 640px) {
+  .lp-corner-frame {
+    left: calc(-1 * min(var(--lp-side-margin, 144px), 14px));
+    right: calc(-1 * min(var(--lp-side-margin, 144px), 14px));
+  }
+}
+
+.lp-corner-bracket {
+  color: var(--lp-accent, #e4e4e7);
+  opacity: 0.52;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--lp-accent, #e4e4e7) 42%, transparent));
+  transition:
+    opacity 260ms ease,
+    filter 260ms ease;
 }
 
 html[data-theme] .lp-borderless {
@@ -1029,7 +1060,7 @@ html[data-theme] .lp-transparent {
   }
   to {
     opacity: 1;
-    translate: 0 0;
+    translate: none;
   }
 }
 
@@ -1040,7 +1071,7 @@ html[data-theme] .lp-transparent {
   }
   to {
     opacity: 1;
-    translate: 0 0;
+    translate: none;
   }
 }
 
@@ -1051,7 +1082,7 @@ html[data-theme] .lp-transparent {
   }
   to {
     opacity: 1;
-    translate: 0 0;
+    translate: none;
   }
 }
 
@@ -1062,7 +1093,7 @@ html[data-theme] .lp-transparent {
   }
   to {
     opacity: 1;
-    translate: 0 0;
+    translate: none;
   }
 }
 

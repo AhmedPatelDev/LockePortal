@@ -12,7 +12,6 @@ import {
   PencilIcon,
   PlusIcon,
   RefreshIcon,
-  SlidersIcon,
 } from '@/components/dashboard/DashboardIcons';
 import WidgetModal from '@/components/dashboard/WidgetModal';
 import {
@@ -654,77 +653,58 @@ export default function DashboardClient({
         return (
           <div ref={containerRef} className="w-full">
             <div>
-              {/* Top Dashboard Action Bar */}
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
-                  <span>Dashboard · {filteredCards.length} widgets</span>
-                  {isDesktop && (
-                    <span className="rounded border border-zinc-800/80 bg-zinc-900/70 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-zinc-400">
-                      {visibleCols} cols · {GRID_CELL_SIZE}×{GRID_CELL_SIZE}px cells
-                    </span>
-                  )}
-                  {isDesktop && renderCols > visibleCols && (
-                    <span className="rounded border border-amber-800/60 bg-amber-950/40 px-2 py-0.5 text-[10px] normal-case tracking-normal text-amber-300">
-                      Widgets extend to col {maxWidgetRight} · scroll or narrow margin
-                    </span>
-                  )}
-                  {!isDesktop && (
-                    <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-zinc-400">
-                      Mobile layout · Desktop grid positions preserved
-                    </span>
-                  )}
-                  {customizing && isDesktop && (
-                    <span className="rounded border border-sky-500/40 bg-sky-950/40 px-2 py-0.5 text-[10px] normal-case tracking-normal text-sky-300">
-                      Edit Grid: Drag headers to move · Drag corners to resize · Click empty cells to place
-                    </span>
-                  )}
-                </div>
+              {/* Clean Top Dashboard Controls (Controls hidden behind minimal Edit toggle by default) */}
+              <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+                {customizing ? (
+                  <div className="lp-fade-up flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setModalState({ mode: 'add' })}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition hover:bg-zinc-200"
+                    >
+                      <PlusIcon className="h-3.5 w-3.5" />
+                      Add Widget
+                    </button>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setModalState({ mode: 'add' })}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition hover:bg-zinc-200"
-                >
-                  <PlusIcon className="h-3.5 w-3.5" />
-                  Add Widget
-                </button>
+                    <button
+                      type="button"
+                      onClick={fetchData}
+                      disabled={refreshing}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
+                    >
+                      <RefreshIcon
+                        className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+                      />
+                      {refreshing ? 'Refreshing...' : 'Refresh'}
+                    </button>
 
-                {isDesktop && (
+                    <Link
+                      href="/settings?tab=dashboard"
+                      className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
+                    >
+                      Integrations
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => setCustomizing(false)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-500/60 bg-sky-950/50 px-2.5 py-1 text-[11px] font-semibold text-sky-200 transition hover:bg-sky-950/80"
+                    >
+                      Done
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => setCustomizing((prev) => !prev)}
-                    className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                      customizing
-                        ? 'border-sky-500/60 bg-sky-950/50 text-sky-200'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
-                    }`}
+                    onClick={() => setCustomizing(true)}
+                    aria-label="Edit dashboard"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800/70 bg-zinc-900/60 px-2.5 py-1 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100"
                   >
-                    <SlidersIcon className="h-3.5 w-3.5" />
-                    {customizing ? 'Done Editing' : 'Edit Grid'}
+                    <PencilIcon className="h-3 w-3" />
+                    Edit
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  onClick={fetchData}
-                  disabled={refreshing}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
-                >
-                  <RefreshIcon
-                    className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
-                  />
-                  {refreshing ? 'Refreshing...' : 'Refresh'}
-                </button>
-
-                <Link
-                  href="/settings?tab=dashboard"
-                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100"
-                >
-                  Integrations
-                </Link>
               </div>
-            </div>
 
             {layoutError && (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-2.5 text-xs text-red-200">
@@ -762,7 +742,7 @@ export default function DashboardClient({
                     : 'Your personal admin dashboard is empty.'}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Place widgets freely on the equal-cell grid ({visibleCols} columns fit inside your current margin) with sizes like 1×1, 1×2, 2×4, or 2×5.
+                  Add cards, integrations, bookmarks, or RSS feeds to customize your dashboard.
                 </p>
                 {!query.trim() && (
                   <div className="mt-4">
@@ -921,57 +901,53 @@ export default function DashboardClient({
                       } ${customizing && hideHeader ? 'cursor-grab active:cursor-grabbing' : ''}`}
                     >
                       {hideHeader ? (
-                        /* Floating hover / customizing action pill when header bar is hidden */
-                        <div
-                          className={`absolute right-1.5 top-1.5 z-30 flex items-center gap-0.5 rounded-lg border border-zinc-800/90 bg-zinc-950/90 px-1 py-0.5 shadow-lg backdrop-blur-xs transition ${
-                            customizing
-                              ? 'opacity-100'
-                              : 'opacity-0 group-hover/card:opacity-100'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onPointerDown={(e) => beginDrag(e, card)}
-                            title="Drag to move widget anywhere on grid"
-                            aria-label={`Move ${card.title}`}
-                            className="cursor-grab rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:cursor-grabbing"
-                          >
-                            <GripIcon className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setModalState({ mode: 'edit', card })
-                            }
-                            title="Edit widget"
-                            aria-label={`Edit ${card.title}`}
-                            className="cursor-pointer rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-                          >
-                            <PencilIcon className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              patchCard(card.id, { collapsed: true })
-                            }
-                            title="Minimize widget"
-                            aria-label={`Minimize ${card.title}`}
-                            className="cursor-pointer rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-                          >
-                            <ChevronUpIcon className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCard(card)}
-                            title="Remove widget from dashboard"
-                            aria-label={`Remove ${card.title}`}
-                            className="cursor-pointer rounded p-1 text-zinc-400 transition hover:bg-red-950/60 hover:text-red-300"
-                          >
-                            <CloseIcon className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        /* Floating action pill shown when editing a headerless card */
+                        customizing && (
+                          <div className="lp-fade-up absolute right-1.5 top-1.5 z-30 flex items-center gap-0.5 rounded-lg border border-zinc-800/90 bg-zinc-950/90 px-1 py-0.5 shadow-lg backdrop-blur-xs">
+                            <button
+                              type="button"
+                              onPointerDown={(e) => beginDrag(e, card)}
+                              title="Drag to move widget"
+                              aria-label={`Move ${card.title}`}
+                              className="cursor-grab rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 active:cursor-grabbing"
+                            >
+                              <GripIcon className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setModalState({ mode: 'edit', card })
+                              }
+                              title="Edit widget"
+                              aria-label={`Edit ${card.title}`}
+                              className="cursor-pointer rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                            >
+                              <PencilIcon className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                patchCard(card.id, { collapsed: true })
+                              }
+                              title="Minimize widget"
+                              aria-label={`Minimize ${card.title}`}
+                              className="cursor-pointer rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                            >
+                              <ChevronUpIcon className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCard(card)}
+                              title="Remove widget from dashboard"
+                              aria-label={`Remove ${card.title}`}
+                              className="cursor-pointer rounded p-1 text-zinc-400 transition hover:bg-red-950/60 hover:text-red-300"
+                            >
+                              <CloseIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )
                       ) : (
-                        /* Card Header (Drag handle area) */
+                        /* Card Header (Drag & edit actions shown only in Edit mode) */
                         <div
                           onPointerDown={(e) => {
                             if (!customizing) return;
@@ -983,19 +959,17 @@ export default function DashboardClient({
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-1">
-                            <button
-                              type="button"
-                              onPointerDown={(e) => beginDrag(e, card)}
-                              title="Drag to move widget anywhere on grid"
-                              aria-label={`Move ${card.title}`}
-                              className={`shrink-0 cursor-grab rounded p-0.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200 active:cursor-grabbing ${
-                                customizing
-                                  ? 'opacity-100'
-                                  : 'opacity-0 group-hover/card:opacity-100'
-                              }`}
-                            >
-                              <GripIcon className="h-3 w-3" />
-                            </button>
+                            {customizing && (
+                              <button
+                                type="button"
+                                onPointerDown={(e) => beginDrag(e, card)}
+                                title="Drag to move widget"
+                                aria-label={`Move ${card.title}`}
+                                className="shrink-0 cursor-grab rounded p-0.5 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200 active:cursor-grabbing"
+                              >
+                                <GripIcon className="h-3 w-3" />
+                              </button>
+                            )}
 
                             <h2
                               className={`truncate font-semibold text-zinc-100 ${
@@ -1006,74 +980,66 @@ export default function DashboardClient({
                                 CARD_TYPE_META[card.card_type]?.defaultTitle ||
                                 'Widget'}
                             </h2>
-
-                            {customizing && !isNarrow && (
-                              <span className="shrink-0 rounded border border-zinc-800 bg-zinc-950 px-1 py-0.5 font-mono text-[9px] text-zinc-500">
-                                {card.col_span}×{card.row_span}
-                              </span>
-                            )}
                           </div>
 
                           {/* Header Action Buttons */}
-                          <div
-                            className={`flex shrink-0 items-center gap-0.5 ${
-                              isNarrow
-                                ? 'absolute right-1.5 top-1.5 z-20 rounded-lg border border-zinc-800/90 bg-zinc-950/90 px-0.5 py-0.5 opacity-0 shadow-lg backdrop-blur-xs transition group-hover/card:opacity-100'
-                                : ''
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setModalState({ mode: 'edit', card })
-                              }
-                              title="Edit widget"
-                              aria-label={`Edit ${card.title}`}
-                              className={`cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 ${
-                                customizing || isNarrow
-                                  ? 'opacity-100'
-                                  : 'opacity-0 group-hover/card:opacity-100'
+                          {(customizing || card.collapsed) && (
+                            <div
+                              className={`flex shrink-0 items-center gap-0.5 ${
+                                isNarrow && customizing
+                                  ? 'absolute right-1.5 top-1.5 z-20 rounded-lg border border-zinc-800/90 bg-zinc-950/90 px-0.5 py-0.5 shadow-lg backdrop-blur-xs'
+                                  : ''
                               }`}
                             >
-                              <PencilIcon className="h-3 w-3" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                patchCard(card.id, {
-                                  collapsed: !card.collapsed,
-                                })
-                              }
-                              title={
-                                card.collapsed ? 'Open widget' : 'Minimize widget'
-                              }
-                              aria-label={
-                                card.collapsed ? 'Open widget' : 'Minimize widget'
-                              }
-                              className="cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
-                            >
-                              {card.collapsed ? (
-                                <ChevronDownIcon className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronUpIcon className="h-3.5 w-3.5" />
+                              {customizing && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setModalState({ mode: 'edit', card })
+                                  }
+                                  title="Edit widget"
+                                  aria-label={`Edit ${card.title}`}
+                                  className="cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                                >
+                                  <PencilIcon className="h-3 w-3" />
+                                </button>
                               )}
-                            </button>
 
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCard(card)}
-                              title="Remove widget from dashboard"
-                              aria-label={`Remove ${card.title}`}
-                              className={`cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-red-950/60 hover:text-red-300 ${
-                                customizing || isNarrow
-                                  ? 'opacity-100'
-                                  : 'opacity-0 group-hover/card:opacity-100'
-                              }`}
-                            >
-                              <CloseIcon className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  patchCard(card.id, {
+                                    collapsed: !card.collapsed,
+                                  })
+                                }
+                                title={
+                                  card.collapsed ? 'Open widget' : 'Minimize widget'
+                                }
+                                aria-label={
+                                  card.collapsed ? 'Open widget' : 'Minimize widget'
+                                }
+                                className="cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+                              >
+                                {card.collapsed ? (
+                                  <ChevronDownIcon className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronUpIcon className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+
+                              {customizing && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCard(card)}
+                                  title="Remove widget from dashboard"
+                                  aria-label={`Remove ${card.title}`}
+                                  className="cursor-pointer rounded-md p-1 text-zinc-400 transition hover:bg-red-950/60 hover:text-red-300"
+                                >
+                                  <CloseIcon className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -1097,18 +1063,14 @@ export default function DashboardClient({
                         </div>
                       )}
 
-                      {/* Corner Drag-to-Resize Handle */}
-                      {!card.collapsed && (
+                      {/* Corner Drag-to-Resize Handle (shown in Edit mode) */}
+                      {!card.collapsed && customizing && (
                         <div
                           role="separator"
                           aria-label="Drag to resize widget"
-                          title={`Drag to resize (${card.col_span}×${card.row_span})`}
+                          title="Drag to resize"
                           onPointerDown={(e) => beginResize(e, card)}
-                          className={`absolute bottom-1 right-1 z-20 flex h-4 w-4 cursor-nwse-resize items-end justify-end rounded p-0.5 text-zinc-500 transition hover:text-zinc-200 ${
-                            customizing
-                              ? 'opacity-100'
-                              : 'opacity-0 group-hover/card:opacity-100'
-                          }`}
+                          className="absolute bottom-1 right-1 z-20 flex h-4 w-4 cursor-nwse-resize items-end justify-end rounded p-0.5 text-zinc-400 transition hover:text-zinc-100"
                         >
                           <svg
                             viewBox="0 0 12 12"
@@ -1152,34 +1114,36 @@ export default function DashboardClient({
                       } ${spanClass}`}
                     >
                       {hideHeader ? (
-                        <div className="absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-lg border border-zinc-800/90 bg-zinc-950/90 px-1 py-0.5 opacity-80 backdrop-blur-xs transition group-hover/card:opacity-100">
-                          <button
-                            type="button"
-                            onClick={() => setModalState({ mode: 'edit', card })}
-                            title="Edit widget"
-                            className="cursor-pointer rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                          >
-                            <PencilIcon className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              patchCard(card.id, { collapsed: true })
-                            }
-                            title="Minimize"
-                            className="cursor-pointer rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                          >
-                            <ChevronUpIcon className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCard(card)}
-                            title="Remove widget"
-                            className="cursor-pointer rounded p-1 text-zinc-400 hover:bg-red-950/60 hover:text-red-300"
-                          >
-                            <CloseIcon className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        customizing && (
+                          <div className="lp-fade-up absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-lg border border-zinc-800/90 bg-zinc-950/90 px-1 py-0.5 backdrop-blur-xs">
+                            <button
+                              type="button"
+                              onClick={() => setModalState({ mode: 'edit', card })}
+                              title="Edit widget"
+                              className="cursor-pointer rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                            >
+                              <PencilIcon className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                patchCard(card.id, { collapsed: true })
+                              }
+                              title="Minimize"
+                              className="cursor-pointer rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                            >
+                              <ChevronUpIcon className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCard(card)}
+                              title="Remove widget"
+                              className="cursor-pointer rounded p-1 text-zinc-400 hover:bg-red-950/60 hover:text-red-300"
+                            >
+                              <CloseIcon className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )
                       ) : (
                         <div className="flex items-center justify-between gap-2">
                           <h2 className="truncate text-xs font-semibold text-zinc-100">
@@ -1187,38 +1151,44 @@ export default function DashboardClient({
                               CARD_TYPE_META[card.card_type]?.defaultTitle ||
                               'Widget'}
                           </h2>
-                          <div className="flex shrink-0 items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => setModalState({ mode: 'edit', card })}
-                              title="Edit widget"
-                              className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                            >
-                              <PencilIcon className="h-3 w-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                patchCard(card.id, { collapsed: !card.collapsed })
-                              }
-                              title={card.collapsed ? 'Open' : 'Minimize'}
-                              className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                            >
-                              {card.collapsed ? (
-                                <ChevronDownIcon className="h-3.5 w-3.5" />
-                              ) : (
-                                <ChevronUpIcon className="h-3.5 w-3.5" />
+                          {(customizing || card.collapsed) && (
+                            <div className="flex shrink-0 items-center gap-0.5">
+                              {customizing && (
+                                <button
+                                  type="button"
+                                  onClick={() => setModalState({ mode: 'edit', card })}
+                                  title="Edit widget"
+                                  className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                                >
+                                  <PencilIcon className="h-3 w-3" />
+                                </button>
                               )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCard(card)}
-                              title="Remove widget"
-                              className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-red-950/60 hover:text-red-300"
-                            >
-                              <CloseIcon className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  patchCard(card.id, { collapsed: !card.collapsed })
+                                }
+                                title={card.collapsed ? 'Open' : 'Minimize'}
+                                className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                              >
+                                {card.collapsed ? (
+                                  <ChevronDownIcon className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronUpIcon className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              {customizing && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCard(card)}
+                                  title="Remove widget"
+                                  className="cursor-pointer rounded-md p-1 text-zinc-400 hover:bg-red-950/60 hover:text-red-300"
+                                >
+                                  <CloseIcon className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
 

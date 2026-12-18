@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BookmarksView from '@/components/BookmarksView';
+import CornerFrameBrackets from '@/components/CornerFrameBrackets';
 import DashboardClient from '@/components/DashboardClient';
 import ParticleBackground from '@/components/ParticleBackground';
 import PortalView from '@/components/PortalView';
@@ -77,6 +78,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
   const searchSubmitHandlersRef = useRef(new Map());
   const prevTabRef = useRef(initialRoute.tab);
   const dashboardPrewarmStartedRef = useRef(false);
+  const scrollContainerRef = useRef(null);
 
   const applyRouteChange = useCallback(
     (nextTab, nextPortalSub = null) => {
@@ -93,6 +95,9 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
         );
         prevTabRef.current = nextTab;
         setActiveTab(nextTab);
+        if (scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTop = 0;
+        }
       }
       if (nextPortalSub !== null) {
         setPortalSubSection(nextPortalSub);
@@ -195,9 +200,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
   const handleTabSelect = useCallback(
     (nextTab, href) => {
       if (nextTab === activeTab) {
-        if (typeof window !== 'undefined' && window.scrollY > 40) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
+        scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
 
@@ -276,6 +279,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
 
   const gridMargin = resolveContainerMargin(preferences, activeTab);
   const uiScale = Number(preferences?.ui_scale) || 1;
+  const showCornerBrackets = preferences?.show_corner_brackets !== false;
   const systemSettings = bootstrap?.systemSettings || {};
   const animClass =
     transitionDir === 'forward'
@@ -290,7 +294,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
     <WorkspaceContext.Provider value={contextValue}>
       <div
         data-ui-scale={uiScale}
-        className="relative min-h-screen bg-transparent text-zinc-100"
+        className="relative flex h-screen h-dvh flex-col overflow-hidden bg-transparent text-zinc-100"
       >
         {/* Permanently mounted canvas & header chrome — zero flicker across tab switches */}
         <ParticleBackground
@@ -304,77 +308,87 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
         <div
           data-grid-margin={gridMargin}
           style={getContainerMarginStyle(gridMargin)}
-          className={`relative z-10 mx-auto pb-20 pt-6 ${getContainerWidthClass(gridMargin)}`}
+          className={`relative z-10 mx-auto flex min-h-0 flex-1 flex-col pt-5 pb-4 sm:pt-6 sm:pb-6 ${getContainerWidthClass(gridMargin)}`}
         >
-          <TopUtilityBar
-            preferences={preferences}
-            systemSettings={systemSettings}
-            query={currentQuery}
-            onQueryChange={handleActiveQueryChange}
-            onSearchSubmit={handleActiveSearchSubmit}
-            onPreferencesUpdated={(updated) => setPreferences(updated)}
-            searchPlaceholder={searchPlaceholder}
-          />
+          <div className="shrink-0">
+            <TopUtilityBar
+              preferences={preferences}
+              systemSettings={systemSettings}
+              query={currentQuery}
+              onQueryChange={handleActiveQueryChange}
+              onSearchSubmit={handleActiveSearchSubmit}
+              onPreferencesUpdated={(updated) => setPreferences(updated)}
+              searchPlaceholder={searchPlaceholder}
+            />
 
-          <PrimaryTabs
-            activeTab={activeTab}
-            isAdmin={isAdmin}
-            uiScale={uiScale}
-            systemSettings={systemSettings}
-            onTabSelect={handleTabSelect}
-          />
+            <PrimaryTabs
+              activeTab={activeTab}
+              isAdmin={isAdmin}
+              uiScale={uiScale}
+              systemSettings={systemSettings}
+              onTabSelect={handleTabSelect}
+            />
+          </div>
 
-          <main className="mt-7 overflow-x-clip">
-            <div key={activeTab} className={animClass}>
-              {activeTab === 'bookmarks' && (
-                <BookmarksView
-                  session={session}
-                  initialBookmarks={bookmarks}
-                  onBookmarksChange={setBookmarks}
-                  initialPreferences={preferences}
-                  systemSettings={systemSettings}
-                />
-              )}
+          {/* Framed inner viewport: permanent fixed top bar above, independent themed scroll inside */}
+          <div className="relative mt-5 flex min-h-0 flex-1 flex-col">
+            {showCornerBrackets && <CornerFrameBrackets />}
 
-              {activeTab === 'portal' && (
-                <PortalView
-                  session={session}
-                  portalApps={bootstrap?.portalApps || []}
-                  serviceApps={bootstrap?.serviceApps || []}
-                  initialSubSection={portalSubSection}
-                  onSubSectionChange={handlePortalSubSectionChange}
-                  initialHealth={healthMap}
-                  onHealthChange={setHealthMap}
-                  initialPreferences={preferences}
-                  systemSettings={systemSettings}
-                />
-              )}
-
-              {activeTab === 'rss' && (
-                <RssFeedView
-                  session={session}
-                  initialData={rssData}
-                  onDataChange={setRssData}
-                  initialPreferences={preferences}
-                  systemSettings={systemSettings}
-                />
-              )}
-
-              {activeTab === 'dashboard' &&
-                (isAdmin ? (
-                  <DashboardClient
+            <main
+              ref={scrollContainerRef}
+              className="lp-scroll min-h-0 flex-1 overflow-y-auto overflow-x-clip pt-3 pb-16"
+            >
+              <div key={activeTab} className={animClass}>
+                {activeTab === 'bookmarks' && (
+                  <BookmarksView
                     session={session}
-                    initialData={dashboardData}
-                    onDataChange={setDashboardData}
-                    managedHydration
+                    initialBookmarks={bookmarks}
+                    onBookmarksChange={setBookmarks}
                     initialPreferences={preferences}
                     systemSettings={systemSettings}
                   />
-                ) : (
-                  children
-                ))}
-            </div>
-          </main>
+                )}
+
+                {activeTab === 'portal' && (
+                  <PortalView
+                    session={session}
+                    portalApps={bootstrap?.portalApps || []}
+                    serviceApps={bootstrap?.serviceApps || []}
+                    initialSubSection={portalSubSection}
+                    onSubSectionChange={handlePortalSubSectionChange}
+                    initialHealth={healthMap}
+                    onHealthChange={setHealthMap}
+                    initialPreferences={preferences}
+                    systemSettings={systemSettings}
+                  />
+                )}
+
+                {activeTab === 'rss' && (
+                  <RssFeedView
+                    session={session}
+                    initialData={rssData}
+                    onDataChange={setRssData}
+                    initialPreferences={preferences}
+                    systemSettings={systemSettings}
+                  />
+                )}
+
+                {activeTab === 'dashboard' &&
+                  (isAdmin ? (
+                    <DashboardClient
+                      session={session}
+                      initialData={dashboardData}
+                      onDataChange={setDashboardData}
+                      managedHydration
+                      initialPreferences={preferences}
+                      systemSettings={systemSettings}
+                    />
+                  ) : (
+                    children
+                  ))}
+              </div>
+            </main>
+          </div>
         </div>
 
         <ProfileMenu session={session} uiScale={uiScale} />

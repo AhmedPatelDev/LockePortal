@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
+import CornerFrameBrackets from '@/components/CornerFrameBrackets';
 import ParticleBackground from '@/components/ParticleBackground';
 import PrimaryTabs from '@/components/PrimaryTabs';
 import ProfileMenu from '@/components/ProfileMenu';
@@ -67,11 +68,12 @@ export default function WorkspaceShell({
 
   const gridMargin = resolveContainerMargin(preferences, activeTab);
   const uiScale = Number(preferences?.ui_scale) || 1;
+  const showCornerBrackets = preferences?.show_corner_brackets !== false;
 
   return (
     <div
       data-ui-scale={uiScale}
-      className="relative min-h-screen bg-transparent text-zinc-100"
+      className="relative flex h-screen h-dvh flex-col overflow-hidden bg-transparent text-zinc-100"
     >
       <ParticleBackground
         enabled={preferences?.particles_enabled !== false}
@@ -84,28 +86,35 @@ export default function WorkspaceShell({
       <div
         data-grid-margin={gridMargin}
         style={getContainerMarginStyle(gridMargin)}
-        className={`relative z-10 mx-auto pb-20 pt-6 ${getContainerWidthClass(gridMargin)}`}
+        className={`relative z-10 mx-auto flex min-h-0 flex-1 flex-col pt-5 pb-4 sm:pt-6 sm:pb-6 ${getContainerWidthClass(gridMargin)}`}
       >
-        {/* Single-row 3-column utility bar: Time (Left) · Search (Center) · Weather (Right) */}
-        <TopUtilityBar
-          preferences={preferences}
-          systemSettings={systemSettings}
-          query={query}
-          onQueryChange={onQueryChange}
-          onSearchSubmit={onSearchSubmit}
-          onPreferencesUpdated={(updated) => setPreferences(updated)}
-          searchPlaceholder={searchPlaceholder}
-        />
+        <div className="shrink-0">
+          {/* Single-row 3-column utility bar: Time (Left) · Search (Center) · Weather (Right) */}
+          <TopUtilityBar
+            preferences={preferences}
+            systemSettings={systemSettings}
+            query={query}
+            onQueryChange={onQueryChange}
+            onSearchSubmit={onSearchSubmit}
+            onPreferencesUpdated={(updated) => setPreferences(updated)}
+            searchPlaceholder={searchPlaceholder}
+          />
 
-        {/* Centered primary tab headings */}
-        <PrimaryTabs
-          activeTab={activeTab}
-          isAdmin={Boolean(session?.isAdmin)}
-          uiScale={uiScale}
-          systemSettings={systemSettings}
-        />
+          {/* Centered primary tab headings */}
+          <PrimaryTabs
+            activeTab={activeTab}
+            isAdmin={Boolean(session?.isAdmin)}
+            uiScale={uiScale}
+            systemSettings={systemSettings}
+          />
+        </div>
 
-        <main className="mt-7">{children(preferences)}</main>
+        <div className="relative mt-5 flex min-h-0 flex-1 flex-col">
+          {showCornerBrackets && <CornerFrameBrackets />}
+          <main className="lp-scroll min-h-0 flex-1 overflow-y-auto overflow-x-clip pt-3 pb-16">
+            {children(preferences)}
+          </main>
+        </div>
       </div>
 
       {/* Floating bottom-right profile menu */}
