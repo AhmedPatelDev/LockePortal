@@ -10,10 +10,13 @@ import {
   normalizeGridMargin,
 } from './layout.js';
 
+export const MIN_GRID_CELL_SIZE = 74;
 export const GRID_CELL_SIZE = 104;
+export const MAX_GRID_CELL_SIZE = 126;
 export const GRID_ROW_HEIGHT = GRID_CELL_SIZE;
 export const GRID_GAP = 12;
 export const GRID_CELL_STEP = GRID_CELL_SIZE + GRID_GAP;
+export const REFERENCE_VIEWPORT_PX = 1800;
 export const DEFAULT_GRID_COLUMNS = 12;
 export const GRID_COLUMNS = DEFAULT_GRID_COLUMNS;
 export const MIN_GRID_COLUMNS = 4;
@@ -248,16 +251,16 @@ export function clampGridColumns(value, fallback = DEFAULT_GRID_COLUMNS) {
 }
 
 /**
- * Exact pixel width occupied by `columns` fixed-size (104px) grid cells with 12px gaps.
+ * Exact pixel width occupied by `columns` square grid cells with 12px gaps.
  */
-export function computeGridPixelWidth(columns) {
+export function computeGridPixelWidth(columns, cellSize = GRID_CELL_SIZE) {
   const cols = Math.max(1, Math.trunc(Number(columns) || 1));
-  return cols * GRID_CELL_SIZE + Math.max(0, cols - 1) * GRID_GAP;
+  const size = Math.max(MIN_GRID_CELL_SIZE, Math.min(MAX_GRID_CELL_SIZE, Number(cellSize) || GRID_CELL_SIZE));
+  return cols * size + Math.max(0, cols - 1) * GRID_GAP;
 }
 
 /**
- * Compute how many equal fixed-size grid columns fit inside `availableWidthPx`.
- * Every grid cell is strictly fixed at 104x104px regardless of margin or UI scale.
+ * Compute how many equal baseline (104px) grid columns fit inside `availableWidthPx`.
  */
 export function computeGridColumnsForWidth(availableWidthPx) {
   const width = Math.max(0, Number(availableWidthPx) || 0);
@@ -266,30 +269,87 @@ export function computeGridColumnsForWidth(availableWidthPx) {
 }
 
 /**
- * Compute how many equal fixed-size grid columns fit for a viewport width + side margin (px per side).
+ * Compute the consistent desktop column count for a percentage side margin (`0..35%`).
+ * Uses a canonical reference viewport so the same `%` side margin yields the same number
+ * of Dashboard columns across laptops, 1080p, 1440p, and ultrawide monitors.
+ */
+export function computeGridColumnsForMarginPct(marginPct = DEFAULT_SIDE_MARGIN) {
+  const pct = normalizeGridMargin(marginPct, DEFAULT_SIDE_MARGIN);
+  const refAvailable = Math.max(
+    0,
+    Math.round(REFERENCE_VIEWPORT_PX * (1 - (2 * pct) / 100))
+  );
+  return computeGridColumnsForWidth(refAvailable);
+}
+
+/**
+ * Compute the adaptive desktop Dashboard grid geometry for the active `%` margin and
+ * live container width. Keeps column count tied strictly to the `%` margin while scaling
+ * square cells gracefully between 74px and 126px across different monitor sizes.
+ */
+export function computeDashboardGridLayout(
+  availableWidthPx,
+  marginPct = DEFAULT_SIDE_MARGIN,
+  minRequiredCols = 0
+) {
+  const visibleCols = computeGridColumnsForMarginPct(marginPct);
+  const renderCols = Math.max(
+    visibleCols,
+    Math.max(0, Math.trunc(Number(minRequiredCols) || 0))
+  );
+  const avail = Math.max(0, Number(availableWidthPx) || 0);
+  const rawCell =
+    avail > 0
+      ? Math.floor((avail - Math.max(0, renderCols - 1) * GRID_GAP) / renderCols)
+      : GRID_CELL_SIZE;
+  const cellSize = Math.max(
+    MIN_GRID_CELL_SIZE,
+    Math.min(MAX_GRID_CELL_SIZE, rawCell)
+  );
+  const cellStep = cellSize + GRID_GAP;
+  const gridPixelWidth =
+    renderCols * cellSize + Math.max(0, renderCols - 1) * GRID_GAP;
+  const overflowsHorizontally = avail > 0 && gridPixelWidth > avail + 2;
+
+  return {
+    visibleCols,
+    renderCols,
+    cellSize,
+    cellStep,
+    gridPixelWidth,
+    overflowsHorizontally,
+  };
+}
+
+/**
+ * Compute how many equal grid columns fit for a viewport width + percentage side margin.
+ * On desktop (>= 1024px) column count stays anchored to the `%` margin for cross-monitor parity.
  */
 export function computeGridColumnsForViewport(
   viewportWidthPx,
-  marginPx = DEFAULT_SIDE_MARGIN
+  marginPct = DEFAULT_SIDE_MARGIN
 ) {
   const vw = Math.max(320, Number(viewportWidthPx) || 1280);
-  const effectiveMargin = getEffectiveSideMarginPx(vw, marginPx);
+  if (vw >= 1024) {
+    return computeGridColumnsForMarginPct(marginPct);
+  }
+  const effectiveMargin = getEffectiveSideMarginPx(vw, marginPct);
   const availableWidth = Math.max(0, vw - 2 * effectiveMargin);
   return computeGridColumnsForWidth(availableWidth);
 }
 
 /**
- * Evaluate whether changing Dashboard's side margin to `targetMarginPx` on `viewportWidthPx`
- * would shrink the grid column count so that it overlaps any existing widget's right edge.
+ * Evaluate whether changing Dashboard's side margin (`0..35%`) would reduce the canonical
+ * column count so that it overlaps any existing widget's right edge.
  */
 export function evaluateMarginForDashboard(
   cards = [],
   viewportWidthPx,
-  targetMarginPx
+  targetMarginPct
 ) {
   const vw = Math.max(320, Number(viewportWidthPx) || 1280);
-  const normalizedTarget = normalizeGridMargin(targetMarginPx, DEFAULT_SIDE_MARGIN);
-  const nextCols = computeGridColumnsForViewport(vw, normalizedTarget);
+  const normalizedTarget = normalizeGridMargin(targetMarginPct, DEFAULT_SIDE_MARGIN);
+  const nextCols = computeGridColumnsForMarginPct(normalizedTarget);
 
   let requiredCols = 0;
   const collidingCards = [];
@@ -303,28 +363,26 @@ export function evaluateMarginForDashboard(
     }
   }
 
-  const neededWidthPx =
-    requiredCols > 0 ? computeGridPixelWidth(requiredCols) : 0;
-  let maxSafeMarginPx = MAX_SIDE_MARGIN;
+  let maxSafeMarginPct = MAX_SIDE_MARGIN;
   if (requiredCols > 0) {
-    maxSafeMarginPx = Math.max(
-      0,
-      Math.min(MAX_SIDE_MARGIN, Math.floor((vw - neededWidthPx) / 2))
-    );
-    while (
-      maxSafeMarginPx > 0 &&
-      computeGridColumnsForViewport(vw, maxSafeMarginPx) < requiredCols
-    ) {
-      maxSafeMarginPx -= 1;
+    maxSafeMarginPct = 0;
+    for (let m = 0; m <= MAX_SIDE_MARGIN; m += 1) {
+      if (computeGridColumnsForMarginPct(m) >= requiredCols) {
+        maxSafeMarginPct = m;
+      } else {
+        break;
+      }
     }
   }
 
   return {
     safe: collidingCards.length === 0,
+    targetMarginPct: normalizedTarget,
     targetMarginPx: normalizedTarget,
     nextCols,
     requiredCols,
-    maxSafeMarginPx,
+    maxSafeMarginPct,
+    maxSafeMarginPx: maxSafeMarginPct,
     collidingCards,
     viewportWidthPx: vw,
   };

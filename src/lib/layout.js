@@ -26,62 +26,63 @@ export const CARD_GAP_PRESETS = [
 ];
 
 export const MIN_SIDE_MARGIN = 0;
-export const MAX_SIDE_MARGIN = 480;
-export const SIDE_MARGIN_STEP = 8;
-export const DEFAULT_SIDE_MARGIN = 144;
+export const MAX_SIDE_MARGIN = 35;
+export const SIDE_MARGIN_STEP = 1;
+export const DEFAULT_SIDE_MARGIN = 10;
 export const MOBILE_SIDE_MARGIN = 12;
-export const MAX_MARGIN_VIEWPORT_RATIO = 0.38;
+export const MAX_MARGIN_VIEWPORT_RATIO = 0.35;
+export const LEGACY_PIXEL_REFERENCE_VIEWPORT = 1440;
 
 export const LEGACY_MARGIN_MAP = {
-  none: 16,
-  sm: 64,
-  md: 144,
-  lg: 240,
-  xl: 320,
+  none: 2,
+  sm: 5,
+  md: 10,
+  lg: 16,
+  xl: 24,
 };
 
 export const SIDE_MARGIN_PRESETS = [
-  { id: 'edge', label: 'Edge', value: 0, desc: '0px · Flush to edges' },
-  { id: 'full', label: 'Full', value: 16, desc: '16px · Minimal breathing room' },
-  { id: 'wide', label: 'Wide', value: 64, desc: '64px · Generous canvas' },
-  { id: 'default', label: 'Default', value: 144, desc: '144px · Balanced margin' },
-  { id: 'focused', label: 'Focused', value: 240, desc: '240px · Centered focus' },
-  { id: 'narrow', label: 'Narrow', value: 320, desc: '320px · Compact column' },
+  { id: 'edge', label: 'Edge', value: 0, desc: '0% · Flush to edges (100% width)' },
+  { id: 'full', label: 'Full', value: 2, desc: '2% · Minimal breathing room (96% width)' },
+  { id: 'wide', label: 'Wide', value: 5, desc: '5% · Generous canvas (90% width)' },
+  { id: 'default', label: 'Default', value: 10, desc: '10% · Balanced frame (80% width)' },
+  { id: 'focused', label: 'Focused', value: 16, desc: '16% · Centered focus (68% width)' },
+  { id: 'narrow', label: 'Narrow', value: 24, desc: '24% · Compact column (52% width)' },
 ];
 
 export const GRID_MARGIN_OPTIONS = [
   {
     id: 'none',
     label: 'Full Width',
-    desc: 'Minimal edge margin (16px)',
+    desc: 'Minimal edge margin (2%)',
     containerClass: 'lp-workspace-container',
     barWidth: 'w-full',
   },
   {
     id: 'sm',
     label: 'Small',
-    desc: 'Wide canvas (64px)',
+    desc: 'Wide canvas (5%)',
     containerClass: 'lp-workspace-container',
     barWidth: 'w-11/12',
   },
   {
     id: 'md',
     label: 'Default',
-    desc: 'Balanced width (144px)',
+    desc: 'Balanced width (10%)',
     containerClass: 'lp-workspace-container',
     barWidth: 'w-4/5',
   },
   {
     id: 'lg',
     label: 'Large',
-    desc: 'Focused width (240px)',
+    desc: 'Focused width (16%)',
     containerClass: 'lp-workspace-container',
     barWidth: 'w-3/5',
   },
   {
     id: 'xl',
     label: 'Extra Large',
-    desc: 'Narrow centered (320px)',
+    desc: 'Narrow centered (24%)',
     containerClass: 'lp-workspace-container',
     barWidth: 'w-1/2',
   },
@@ -92,22 +93,31 @@ export const VALID_GRID_MARGINS = new Set(GRID_MARGIN_OPTIONS.map((o) => o.id));
 export const TAB_MARGIN_IDS = ['bookmarks', 'portal', 'rss', 'dashboard'];
 
 /**
- * Normalize a global or per-tab side margin value (supports both fine numeric px 0..480
- * and legacy bucket strings `'none' | 'sm' | 'md' | 'lg' | 'xl'`).
+ * Normalize a global or per-tab side margin value to percentage per side (0..35%).
+ * Gracefully migrates legacy bucket strings ('none'|'sm'|'md'|'lg'|'xl') and
+ * legacy pixel integers (> 35, e.g. 64, 144, 240, 320, 480).
  */
 export function normalizeGridMargin(value, fallback = DEFAULT_SIDE_MARGIN) {
-  if (typeof value === 'string') {
-    const trimmed = value.trim().toLowerCase();
+  let raw = value;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim().toLowerCase();
     if (Object.prototype.hasOwnProperty.call(LEGACY_MARGIN_MAP, trimmed)) {
       return LEGACY_MARGIN_MAP[trimmed];
     }
     if (trimmed === '') return fallback;
+    if (trimmed.endsWith('%')) {
+      raw = trimmed.slice(0, -1).trim();
+    }
   }
-  if (value === null || value === undefined || typeof value === 'boolean') {
+  if (raw === null || raw === undefined || typeof raw === 'boolean') {
     return fallback;
   }
-  const n = Number(value);
+  let n = Number(raw);
   if (!Number.isFinite(n)) return fallback;
+  // Auto-migrate legacy pixel margins (> 35) stored in older SQLite preferences
+  if (n > MAX_SIDE_MARGIN) {
+    n = (n / LEGACY_PIXEL_REFERENCE_VIEWPORT) * 100;
+  }
   return Math.max(MIN_SIDE_MARGIN, Math.min(MAX_SIDE_MARGIN, Math.round(n)));
 }
 
@@ -137,8 +147,11 @@ export function resolveContainerMargin(prefs = {}, activeTab = 'portal') {
 }
 
 export function getContainerMarginStyle(margin = DEFAULT_SIDE_MARGIN) {
-  const marginPx = normalizeGridMargin(margin, DEFAULT_SIDE_MARGIN);
-  return { '--lp-side-margin': `${marginPx}px` };
+  const marginPct = normalizeGridMargin(margin, DEFAULT_SIDE_MARGIN);
+  return {
+    '--lp-side-margin': `${marginPct}vw`,
+    '--lp-side-margin-pct': `${marginPct}`,
+  };
 }
 
 export function getContainerWidthClass() {
@@ -147,15 +160,18 @@ export function getContainerWidthClass() {
 
 /**
  * Compute the effective horizontal padding (px per side) applied by `.lp-workspace-container`
- * at a given viewport width, matching the CSS rule `min(marginPx, 38vw)` on >= 640px screens.
+ * at a given viewport width (12px on mobile < 640px, percentage of viewport width on desktop).
  */
-export function getEffectiveSideMarginPx(viewportWidthPx, marginPx = DEFAULT_SIDE_MARGIN) {
+export function getEffectiveSideMarginPx(
+  viewportWidthPx,
+  marginPct = DEFAULT_SIDE_MARGIN
+) {
   const vw = Math.max(320, Number(viewportWidthPx) || 1280);
-  const m = normalizeGridMargin(marginPx, DEFAULT_SIDE_MARGIN);
   if (vw < 640) {
     return MOBILE_SIDE_MARGIN;
   }
-  return Math.min(m, Math.floor(vw * MAX_MARGIN_VIEWPORT_RATIO));
+  const pct = normalizeGridMargin(marginPct, DEFAULT_SIDE_MARGIN);
+  return Math.round((vw * pct) / 100);
 }
 
 export function getCardGridStyle(

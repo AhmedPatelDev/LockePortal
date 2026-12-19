@@ -294,7 +294,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
     <WorkspaceContext.Provider value={contextValue}>
       <div
         data-ui-scale={uiScale}
-        className="relative flex h-screen h-dvh flex-col overflow-hidden bg-transparent text-zinc-100"
+        className="lp-viewport-shell relative flex flex-col bg-transparent text-zinc-100"
       >
         {/* Permanently mounted canvas & header chrome — zero flicker across tab switches */}
         <ParticleBackground
@@ -308,7 +308,7 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
         <div
           data-grid-margin={gridMargin}
           style={getContainerMarginStyle(gridMargin)}
-          className={`relative z-10 mx-auto flex min-h-0 flex-1 flex-col pt-5 pb-4 sm:pt-6 sm:pb-6 ${getContainerWidthClass(gridMargin)}`}
+          className={`lp-workspace-viewport-pad relative z-10 mx-auto flex min-h-0 flex-1 flex-col pt-4 sm:pt-5 ${getContainerWidthClass(gridMargin)}`}
         >
           <div className="shrink-0">
             <TopUtilityBar
@@ -330,14 +330,15 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
             />
           </div>
 
-          {/* Framed inner viewport: permanent fixed top bar above, independent themed scroll inside */}
-          <div className="relative mt-6 flex min-h-0 flex-1 flex-col">
-            {showCornerBrackets && <CornerFrameBrackets />}
+          {/* Framed inner viewport: hugs short content and caps cleanly at the bottom of the profile icon */}
+          <div className="mt-4 flex min-h-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 max-h-full w-full flex-col">
+              {showCornerBrackets && <CornerFrameBrackets />}
 
-            <main
-              ref={scrollContainerRef}
-              className="lp-scroll lp-inner-scroll min-h-0 flex-1 overflow-y-auto overflow-x-clip pt-6 pb-16"
-            >
+              <main
+                ref={scrollContainerRef}
+                className="lp-scroll lp-inner-scroll min-h-0 overflow-y-auto overflow-x-clip py-4 pb-8"
+              >
               <div key={activeTab} className={animClass}>
                 {activeTab === 'bookmarks' && (
                   <BookmarksView
@@ -387,7 +388,8 @@ export default function WorkspaceApp({ session, bootstrap, children }) {
                     children
                   ))}
               </div>
-            </main>
+              </main>
+            </div>
           </div>
         </div>
 

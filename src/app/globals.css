@@ -990,20 +990,37 @@ html[data-theme="catppuccin-latte"] .lp-scroll:hover::-webkit-scrollbar-thumb {
   background-color: color-mix(in srgb, var(--lp-accent, #3f3f46) 66%, transparent);
 }
 
+/* Viewport-locked shell and safe-area aligned bottom edge matching floating ProfileMenu */
+.lp-viewport-shell {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.lp-workspace-viewport-pad {
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.lp-profile-anchor {
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  right: calc(1.25rem + env(safe-area-inset-right, 0px));
+}
+
 /* Corner Framing Brackets */
 .lp-corner-frame {
-  left: -8px;
-  right: -8px;
-  top: -4px;
-  bottom: -4px;
+  left: -4px;
+  right: -4px;
+  top: 0;
+  bottom: 0;
 }
 
 @media (min-width: 640px) {
   .lp-corner-frame {
-    left: calc(-1 * min(var(--lp-side-margin, 144px), 32px));
-    right: calc(-1 * min(var(--lp-side-margin, 144px), 32px));
-    top: -6px;
-    bottom: -6px;
+    left: calc(-1 * min(var(--lp-side-margin, 10vw), 20px));
+    right: calc(-1 * min(var(--lp-side-margin, 10vw), 20px));
+    top: 0;
+    bottom: 0;
   }
 }
 
@@ -1019,18 +1036,18 @@ html[data-theme="catppuccin-latte"] .lp-scroll:hover::-webkit-scrollbar-thumb {
 /* Inner scroll container extends horizontally into outer margin for glow/blur bleed
    while keeping inner content box width unchanged */
 .lp-inner-scroll {
-  margin-left: -8px;
-  margin-right: -8px;
-  padding-left: 8px;
-  padding-right: 8px;
+  margin-left: -4px;
+  margin-right: -4px;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 
 @media (min-width: 640px) {
   .lp-inner-scroll {
-    margin-left: calc(-1 * min(var(--lp-side-margin, 144px), 24px));
-    margin-right: calc(-1 * min(var(--lp-side-margin, 144px), 24px));
-    padding-left: min(var(--lp-side-margin, 144px), 24px);
-    padding-right: min(var(--lp-side-margin, 144px), 24px);
+    margin-left: calc(-1 * min(var(--lp-side-margin, 10vw), 14px));
+    margin-right: calc(-1 * min(var(--lp-side-margin, 10vw), 14px));
+    padding-left: min(var(--lp-side-margin, 10vw), 14px);
+    padding-right: min(var(--lp-side-margin, 10vw), 14px);
   }
 }
 
@@ -1046,7 +1063,7 @@ html[data-theme] .lp-transparent {
 }
 
 /* ==========================================================================
-   Fine-Grained Workspace Side Margin Container
+   Percentage-Based Workspace Side Margin Container
    ========================================================================== */
 
 .lp-workspace-container {
@@ -1061,8 +1078,8 @@ html[data-theme] .lp-transparent {
 
 @media (min-width: 640px) {
   .lp-workspace-container {
-    padding-left: min(var(--lp-side-margin, 144px), 38vw);
-    padding-right: min(var(--lp-side-margin, 144px), 38vw);
+    padding-left: min(var(--lp-side-margin, 10vw), 35vw);
+    padding-right: min(var(--lp-side-margin, 10vw), 35vw);
   }
 }
 
@@ -1159,21 +1176,36 @@ html[data-theme] .lp-transparent {
   }
 }
 
+@keyframes lpDrawerIn {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
 .lp-tab-enter-forward {
-  animation: lpTabForward 300ms var(--lp-ease-spring) both;
+  animation: lpTabForward 300ms var(--lp-ease-spring) backwards;
 }
 
 .lp-tab-enter-backward {
-  animation: lpTabBackward 300ms var(--lp-ease-spring) both;
+  animation: lpTabBackward 300ms var(--lp-ease-spring) backwards;
 }
 
 .lp-fade-up {
-  animation: lpFadeUp 260ms var(--lp-ease-spring) both;
+  animation: lpFadeUp 260ms var(--lp-ease-spring) backwards;
 }
 
 .lp-stagger-item {
-  animation: lpStaggerIn 280ms var(--lp-ease-spring) both;
+  animation: lpStaggerIn 280ms var(--lp-ease-spring) backwards;
   animation-delay: calc(min(var(--lp-idx, 0), 12) * 18ms);
+}
+
+.lp-drawer-panel {
+  animation: lpDrawerIn 240ms var(--lp-ease-spring) backwards;
 }
 
 .lp-modal-backdrop {
@@ -1226,6 +1258,7 @@ html[data-theme] .lp-transparent {
   .lp-tab-enter-backward,
   .lp-fade-up,
   .lp-stagger-item,
+  .lp-drawer-panel,
   .lp-modal-backdrop,
   .lp-modal-panel,
   .lp-popover-enter,

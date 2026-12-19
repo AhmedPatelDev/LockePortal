@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import PortalOverlay from '@/components/PortalOverlay';
 import { resolveIconUrl } from '@/lib/icons';
 import { buildSearchUrl, resolveSearchEngine } from '@/lib/search';
 
@@ -485,6 +486,7 @@ export default function TopUtilityBar({
 
       {/* Interactive Location & Utility Widget Modal */}
       {modalOpen && (
+        <PortalOverlay>
         <div
           className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 py-8 backdrop-blur-xs"
           onMouseDown={(e) => {
@@ -722,6 +724,7 @@ export default function TopUtilityBar({
             </form>
           </div>
         </div>
+        </PortalOverlay>
       )}
     </>
   );

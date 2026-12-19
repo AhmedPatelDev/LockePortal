@@ -16,21 +16,19 @@ import {
 import WidgetModal from '@/components/dashboard/WidgetModal';
 import {
   CARD_TYPE_META,
-  GRID_CELL_SIZE,
   GRID_CELL_STEP,
   GRID_COLUMNS,
   GRID_GAP,
-  GRID_ROW_HEIGHT,
   canPlaceRect,
   clampColSpan,
   clampGridX,
   clampGridY,
   clampRowSpan,
-  computeGridColumnsForWidth,
-  computeGridPixelWidth,
+  computeDashboardGridLayout,
   computeMobileLayout,
   getGridTotalRows,
 } from '@/lib/dashboard';
+import { resolveContainerMargin } from '@/lib/layout';
 
 export default function DashboardClient({
   session,
@@ -60,6 +58,7 @@ export default function DashboardClient({
   const undoTimerRef = useRef(null);
   const visibleColsRef = useRef(GRID_COLUMNS);
   const renderColsRef = useRef(GRID_COLUMNS);
+  const cellStepRef = useRef(GRID_CELL_STEP);
   const hydratedLiveRef = useRef(false);
   const [containerWidth, setContainerWidth] = useState(0);
 
@@ -310,8 +309,8 @@ export default function DashboardClient({
     e.stopPropagation();
     setLayoutError('');
 
-    const cellStepX = GRID_CELL_STEP;
-    const cellStepY = GRID_CELL_STEP;
+    const cellStepX = cellStepRef.current || GRID_CELL_STEP;
+    const cellStepY = cellStepRef.current || GRID_CELL_STEP;
     const currentCards = data?.cards || [];
     const visibleColsNow = visibleColsRef.current || GRID_COLUMNS;
     const activeCols = Math.max(visibleColsNow, renderColsRef.current || GRID_COLUMNS);
@@ -400,8 +399,8 @@ export default function DashboardClient({
     e.stopPropagation();
     setLayoutError('');
 
-    const cellStepX = GRID_CELL_STEP;
-    const cellStepY = GRID_CELL_STEP;
+    const cellStepX = cellStepRef.current || GRID_CELL_STEP;
+    const cellStepY = cellStepRef.current || GRID_CELL_STEP;
     const currentCards = data?.cards || [];
     const visibleColsNow = visibleColsRef.current || GRID_COLUMNS;
     const maxW = Math.max(
@@ -626,21 +625,33 @@ export default function DashboardClient({
     >
       {(prefs) => {
         const openInNewTab = prefs?.open_in_new_tab !== false;
+        const dashboardMarginPct = resolveContainerMargin(prefs, 'dashboard');
         const effectiveWidth =
           containerWidth > 0
             ? containerWidth
             : typeof window !== 'undefined'
-              ? Math.max(480, window.innerWidth - 288)
+              ? Math.max(480, Math.round(window.innerWidth * (1 - (2 * dashboardMarginPct) / 100)))
               : 1380;
-        const visibleCols = computeGridColumnsForWidth(effectiveWidth);
-        visibleColsRef.current = visibleCols;
         const maxWidgetRight = cards.reduce(
           (m, c) => Math.max(m, (Number(c.grid_x) || 0) + (Number(c.col_span) || 1)),
           0
         );
-        const renderCols = Math.max(visibleCols, maxWidgetRight);
+        const gridLayout = computeDashboardGridLayout(
+          effectiveWidth,
+          dashboardMarginPct,
+          maxWidgetRight
+        );
+        const {
+          visibleCols,
+          renderCols,
+          cellSize,
+          cellStep,
+          gridPixelWidth,
+          overflowsHorizontally,
+        } = gridLayout;
+        visibleColsRef.current = visibleCols;
         renderColsRef.current = renderCols;
-        const gridPixelWidth = computeGridPixelWidth(renderCols);
+        cellStepRef.current = cellStep;
         const backdropCells = [];
         if (showBackdropCells) {
           for (let y = 0; y < totalRows; y += 1) {
@@ -758,15 +769,15 @@ export default function DashboardClient({
                 )}
               </div>
             ) : showDesktopGrid ? (
-              /* DESKTOP: Equal Fixed-Unit 2D Coordinate Grid (Cell size never changes with side margin) */
-              <div className={renderCols > visibleCols ? 'overflow-x-auto lp-scroll pb-2' : ''}>
+              /* DESKTOP: Percentage-anchored 2D Coordinate Grid with adaptive cell sizing across monitors */
+              <div className={overflowsHorizontally ? 'overflow-x-auto lp-scroll pb-2' : ''}>
                 <div
                   ref={gridRef}
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: `repeat(${renderCols}, ${GRID_CELL_SIZE}px)`,
-                    gridTemplateRows: `repeat(${totalRows}, ${GRID_CELL_SIZE}px)`,
-                    gridAutoRows: `${GRID_CELL_SIZE}px`,
+                    gridTemplateColumns: `repeat(${renderCols}, ${cellSize}px)`,
+                    gridTemplateRows: `repeat(${totalRows}, ${cellSize}px)`,
+                    gridAutoRows: `${cellSize}px`,
                     gap: `${GRID_GAP}px`,
                     width: `${gridPixelWidth}px`,
                     marginInline: 'auto',

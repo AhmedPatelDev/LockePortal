@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import PortalOverlay from '@/components/PortalOverlay';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import { buildSearchUrl } from '@/lib/search';
 
@@ -920,6 +921,7 @@ export default function RssFeedView({
 
             {/* Modal 1: Add Feed */}
             {addFeedOpen && (
+              <PortalOverlay>
               <div className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
                 <div className="lp-modal-panel w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
                   <div className="flex items-center justify-between">
@@ -1010,10 +1012,12 @@ export default function RssFeedView({
                   </form>
                 </div>
               </div>
+              </PortalOverlay>
             )}
 
             {/* Modal 2: Manage Categories */}
             {catModalOpen && (
+              <PortalOverlay>
               <div className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
                 <div className="lp-modal-panel w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
                   <div className="flex items-center justify-between">
@@ -1171,10 +1175,12 @@ export default function RssFeedView({
                   </div>
                 </div>
               </div>
+              </PortalOverlay>
             )}
 
             {/* Modal 3: Manage Feeds */}
             {feedsModalOpen && (
+              <PortalOverlay>
               <div className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
                 <div className="lp-modal-panel flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1421,6 +1427,7 @@ export default function RssFeedView({
                   </div>
                 </div>
               </div>
+              </PortalOverlay>
             )}
           </div>
         );

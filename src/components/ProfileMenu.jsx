@@ -32,7 +32,7 @@ export default function ProfileMenu({ session, uiScale = 1 }) {
   const menuFontStyle = { fontSize: `${(0.75 * scale).toFixed(4)}rem` };
 
   return (
-    <div ref={containerRef} className="fixed bottom-5 right-5 z-40">
+    <div ref={containerRef} className="lp-profile-anchor fixed z-40">
       {open && (
         <div
           role="menu"

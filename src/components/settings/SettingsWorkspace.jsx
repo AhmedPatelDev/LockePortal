@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AdminAppsPanel from './AdminAppsPanel';
 import AdminAuthPanel from './AdminAuthPanel';
 import AdminCaddyPanel from './AdminCaddyPanel';
@@ -117,6 +117,13 @@ export default function SettingsWorkspace({
     initialDocker,
   }));
   const [lockingVault, setLockingVault] = useState(false);
+  const contentScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (contentScrollRef.current) {
+      contentScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     if (initialMode === 'advanced') return;
@@ -211,9 +218,9 @@ export default function SettingsWorkspace({
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1920px] flex-col lg:flex-row">
+    <div className="mx-auto flex min-h-0 w-full max-w-[1920px] flex-1 flex-col lg:flex-row lg:overflow-hidden">
       {/* Fixed Left Navigation Sidebar */}
-      <aside className="w-full shrink-0 border-b border-zinc-800/90 bg-zinc-950/70 px-4 py-6 backdrop-blur-md lg:w-64 lg:border-b-0 lg:border-r lg:px-5">
+      <aside className="lp-scroll w-full shrink-0 border-b border-zinc-800/90 bg-zinc-950/70 px-4 py-5 backdrop-blur-md lg:w-64 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-5 lg:py-6">
         {!isBootstrap && (
           <div className="mb-6">
             <div className="px-2.5 font-mono text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
@@ -297,8 +304,8 @@ export default function SettingsWorkspace({
       </aside>
 
       {/* Single-Scroll Right Control Plane Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-20 border-b border-zinc-800/90 bg-zinc-950/90 px-6 py-4 backdrop-blur-md">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden">
+        <div className="shrink-0 border-b border-zinc-800/90 bg-zinc-950/85 px-6 py-4 backdrop-blur-md">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-lg font-semibold tracking-tight text-zinc-100">
@@ -356,10 +363,13 @@ export default function SettingsWorkspace({
           </div>
         </div>
 
-        <div className="flex-1 px-6 py-6">
+        <div
+          ref={contentScrollRef}
+          className="lp-scroll min-h-0 flex-1 px-6 py-6 pb-20 lg:overflow-y-auto"
+        >
           <div
             key={activeTab}
-            className={`lp-fade-up ${activeTab === 'apps' && !isAdminVaultLocked ? 'w-full' : 'max-w-5xl'}`}
+            className={`lp-fade-up ${activeTab === 'apps' && !isAdminVaultLocked ? 'w-full' : 'w-full max-w-6xl'}`}
           >
             {prefsError && isUserTab && (
               <div className="mb-4 rounded-xl border border-red-900/70 bg-red-950/40 px-4 py-3 text-xs text-red-200">
@@ -470,8 +480,8 @@ export default function SettingsWorkspace({
 
         {/* Sticky Unsaved Changes Bar for User Preferences */}
         {hasUnsavedPrefs && (
-          <div className="lp-fade-up sticky bottom-0 z-20 border-t border-zinc-800 bg-zinc-900/95 px-6 py-3.5 backdrop-blur-md">
-            <div className="flex max-w-5xl items-center justify-between gap-4">
+          <div className="shrink-0 border-t border-zinc-800 bg-zinc-900/95 px-6 py-3.5 pr-20 backdrop-blur-md">
+            <div className="flex w-full max-w-6xl items-center justify-between gap-4">
               <span className="text-xs font-medium text-amber-300">
                 You have unsaved preference changes.
               </span>

@@ -104,14 +104,16 @@ export default async function SettingsPage({ searchParams }) {
   }
 
   return (
-    <div className="relative z-10 min-h-screen bg-transparent">
-      <div className="mx-auto flex h-12 max-w-[1920px] items-center border-b border-zinc-800/80 bg-zinc-950/75 px-4 backdrop-blur-md sm:px-6">
-        <Link
-          href="/"
-          className="text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
-        >
-          ← Back
-        </Link>
+    <div className="relative z-10 flex min-h-dvh flex-col bg-transparent lg:h-dvh lg:overflow-hidden">
+      <div className="shrink-0 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md">
+        <div className="mx-auto flex h-12 w-full max-w-[1920px] items-center justify-between px-4 sm:px-6">
+          <Link
+            href="/"
+            className="text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
+          >
+            ← Back
+          </Link>
+        </div>
       </div>
       <SettingsWorkspace
         isBootstrap={isBootstrap}

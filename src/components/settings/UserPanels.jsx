@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
 import {
-  GRID_CELL_SIZE,
-  computeGridColumnsForViewport,
+  computeDashboardGridLayout,
+  computeGridColumnsForMarginPct,
   evaluateMarginForDashboard,
   resolveLandingTab,
 } from '@/lib/dashboard';
@@ -200,14 +200,19 @@ export function UserAppearancePanel({
   const uiScale = Number(prefs.ui_scale) || 1;
   const textScale = Number(prefs.text_scale) || 1;
   const iconScale = Number(prefs.icon_scale) || 1;
-  const globalColsOnScreen = computeGridColumnsForViewport(
-    viewportWidth,
-    gridMarginPx
-  );
-  const dashboardColsOnScreen = computeGridColumnsForViewport(
-    viewportWidth,
+  const globalColsOnScreen = computeGridColumnsForMarginPct(gridMarginPx);
+  const dashboardColsOnScreen = computeGridColumnsForMarginPct(
     effectiveDashboardMarginPx
   );
+  const effectiveDashWidthPx = Math.max(
+    480,
+    Math.round(viewportWidth * (1 - (2 * effectiveDashboardMarginPx) / 100))
+  );
+  const liveDashLayout = computeDashboardGridLayout(
+    effectiveDashWidthPx,
+    effectiveDashboardMarginPx
+  );
+  const liveGlobalContentPct = Math.max(0, 100 - gridMarginPx * 2);
 
   function formatCollidingSummary(collidingCards = []) {
     const names = collidingCards
@@ -240,9 +245,9 @@ export function UserAppearancePanel({
           },
         });
         setMarginGuardNotice({
-          title: `Dashboard margin override kept at ${preservedDashboardPx}px`,
-          message: `Increasing global side margin to ${nextPx}px reduces available grid columns to ${check.nextCols}, which would overlap ${formatCollidingSummary(check.collidingCards)} (requiring column ${check.requiredCols}). Your Dashboard override has been locked at ${preservedDashboardPx}px while other tabs updated to ${nextPx}px. Maximum safe Dashboard margin on this ${viewportWidth}px viewport is ${check.maxSafeMarginPx}px.`,
-          maxSafeMarginPx: check.maxSafeMarginPx,
+          title: `Dashboard margin override kept at ${preservedDashboardPx}%`,
+          message: `Increasing global side margin to ${nextPx}% reduces available grid columns to ${check.nextCols}, which would overlap ${formatCollidingSummary(check.collidingCards)} (requiring column ${check.requiredCols}). Your Dashboard override has been locked at ${preservedDashboardPx}% while other tabs updated to ${nextPx}%. Maximum safe Dashboard margin is ${check.maxSafeMarginPct}%.`,
+          maxSafeMarginPx: check.maxSafeMarginPct,
           requiredCols: check.requiredCols,
         });
         return;
@@ -266,13 +271,13 @@ export function UserAppearancePanel({
         );
         if (!check.safe) {
           setMarginGuardNotice({
-            title: `Kept Dashboard side margin at ${effectiveDashboardMarginPx}px`,
+            title: `Kept Dashboard side margin at ${effectiveDashboardMarginPx}%`,
             message: `${
               rawValueOrNull === null
-                ? `Switching Dashboard back to the ${gridMarginPx}px global margin`
-                : `Setting Dashboard side margin to ${targetPx}px`
-            } would narrow the grid to ${check.nextCols} columns and land on top of ${formatCollidingSummary(check.collidingCards)} (extending to column ${check.requiredCols}). Your Dashboard override stayed unchanged at ${effectiveDashboardMarginPx}px. Maximum safe margin on this ${viewportWidth}px viewport is ${check.maxSafeMarginPx}px.`,
-            maxSafeMarginPx: check.maxSafeMarginPx,
+                ? `Switching Dashboard back to the ${gridMarginPx}% global margin`
+                : `Setting Dashboard side margin to ${targetPx}%`
+            } would narrow the grid to ${check.nextCols} columns and land on top of ${formatCollidingSummary(check.collidingCards)} (extending to column ${check.requiredCols}). Your Dashboard override stayed unchanged at ${effectiveDashboardMarginPx}%. Maximum safe margin is ${check.maxSafeMarginPct}%.`,
+            maxSafeMarginPx: check.maxSafeMarginPct,
             requiredCols: check.requiredCols,
           });
           return;
@@ -307,9 +312,9 @@ export function UserAppearancePanel({
           tab_grid_margins: { dashboard: effectiveDashboardMarginPx },
         });
         setMarginGuardNotice({
-          title: `Dashboard override kept at ${effectiveDashboardMarginPx}px`,
-          message: `Other tab overrides were cleared, but resetting Dashboard to the ${gridMarginPx}px global margin would shrink it to ${check.nextCols} columns and overlap ${formatCollidingSummary(check.collidingCards)} (requiring ${check.requiredCols} columns). Maximum safe margin on this ${viewportWidth}px viewport is ${check.maxSafeMarginPx}px.`,
-          maxSafeMarginPx: check.maxSafeMarginPx,
+          title: `Dashboard override kept at ${effectiveDashboardMarginPx}%`,
+          message: `Other tab overrides were cleared, but resetting Dashboard to the ${gridMarginPx}% global margin would shrink it to ${check.nextCols} columns and overlap ${formatCollidingSummary(check.collidingCards)} (requiring ${check.requiredCols} columns). Maximum safe margin is ${check.maxSafeMarginPct}%.`,
+          maxSafeMarginPx: check.maxSafeMarginPct,
           requiredCols: check.requiredCols,
         });
         return;
@@ -985,22 +990,22 @@ export function UserAppearancePanel({
           <div>
             <h3 className="text-sm font-semibold text-zinc-100">Side Margin</h3>
             <p className="mt-1 text-xs text-zinc-400">
-              Fine-tune horizontal side padding in pixels. Dashboard grid cells always stay fixed at {GRID_CELL_SIZE}×{GRID_CELL_SIZE}px — widening or shrinking margins simply adds or removes equal grid columns.
+              Set horizontal side padding as a percentage of viewport width so content keeps the same proportions across desktop monitors. Dashboard column count stays consistent per margin percentage while square cells scale smoothly ({liveDashLayout.cellSize}px on {viewportWidth}px).
             </p>
           </div>
           <div className="flex items-center gap-2">
             {isAdmin && (
               <span className="rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-                {globalColsOnScreen} grid cols on {viewportWidth}px
+                {globalColsOnScreen} grid cols
               </span>
             )}
             <span className="font-mono text-xs font-semibold text-zinc-200">
-              {gridMarginPx}px / side
+              {gridMarginPx}% / side
             </span>
           </div>
         </div>
 
-        {/* Fine Slider + Direct px Input */}
+        {/* Fine Slider + Direct % Input */}
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <input
             type="range"
@@ -1015,19 +1020,19 @@ export function UserAppearancePanel({
           <div className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-1">
             <input
               type="number"
-              aria-label="Global Side Margin Pixels"
+              aria-label="Global Side Margin Percent"
               min={MIN_SIDE_MARGIN}
               max={MAX_SIDE_MARGIN}
-              step={4}
+              step={1}
               value={gridMarginPx}
               onChange={(e) =>
                 handleGlobalMarginChange(
                   e.target.value === '' ? 0 : e.target.value
                 )
               }
-              className="w-14 bg-transparent text-right font-mono text-xs text-zinc-100 focus:outline-none"
+              className="w-12 bg-transparent text-right font-mono text-xs text-zinc-100 focus:outline-none"
             />
-            <span className="font-mono text-[11px] text-zinc-500">px</span>
+            <span className="font-mono text-[11px] text-zinc-500">%</span>
           </div>
         </div>
 
@@ -1051,29 +1056,29 @@ export function UserAppearancePanel({
                   {preset.label}
                 </div>
                 <div className="mt-0.5 font-mono text-[11px] text-zinc-400">
-                  {preset.value}px
+                  {preset.value}%
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* Visual Equal-Cell Grid Capacity Preview */}
+        {/* Visual Percentage Grid Capacity Preview */}
         <div className="mt-4 rounded-xl border border-zinc-800/80 bg-zinc-950/70 p-2.5">
-          <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 mb-1.5">
-            <span>Left margin: {gridMarginPx}px</span>
+          <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-zinc-500">
+            <span>Left: {gridMarginPx}%</span>
             {isAdmin ? (
               <span>
-                {globalColsOnScreen} equal grid columns visible ({GRID_CELL_SIZE}px each)
+                {liveGlobalContentPct}% content width · {globalColsOnScreen} dashboard cols
               </span>
             ) : (
-              <span>Active canvas width</span>
+              <span>{liveGlobalContentPct}% active content width</span>
             )}
-            <span>Right margin: {gridMarginPx}px</span>
+            <span>Right: {gridMarginPx}%</span>
           </div>
           <div className="flex h-5 w-full items-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/50">
             <div
-              style={{ width: `${Math.min(38, (gridMarginPx / Math.max(800, viewportWidth)) * 100)}%` }}
+              style={{ width: `${gridMarginPx}%` }}
               className="h-full shrink-0 bg-zinc-950/90 transition-all"
             />
             <div className="flex h-full min-w-0 flex-1 items-center justify-center gap-1 px-1.5">
@@ -1085,7 +1090,7 @@ export function UserAppearancePanel({
               ))}
             </div>
             <div
-              style={{ width: `${Math.min(38, (gridMarginPx / Math.max(800, viewportWidth)) * 100)}%` }}
+              style={{ width: `${gridMarginPx}%` }}
               className="h-full shrink-0 bg-zinc-950/90 transition-all"
             />
           </div>
@@ -1113,8 +1118,7 @@ export function UserAppearancePanel({
               {marginGuardNotice.message}
             </p>
             {marginGuardNotice.maxSafeMarginPx !== effectiveDashboardMarginPx &&
-              computeGridColumnsForViewport(
-                viewportWidth,
+              computeGridColumnsForMarginPct(
                 marginGuardNotice.maxSafeMarginPx
               ) >= marginGuardNotice.requiredCols && (
                 <div className="mt-2.5">
@@ -1131,7 +1135,7 @@ export function UserAppearancePanel({
                     }}
                     className="cursor-pointer rounded-lg border border-amber-600/70 bg-amber-900/40 px-2.5 py-1 text-[11px] font-medium text-amber-100 transition hover:bg-amber-900/70"
                   >
-                    Set Dashboard to max safe ({marginGuardNotice.maxSafeMarginPx}px)
+                    Set Dashboard to max safe ({marginGuardNotice.maxSafeMarginPx}%)
                   </button>
                 </div>
               )}
@@ -1146,7 +1150,7 @@ export function UserAppearancePanel({
                 Per-Tab Overrides
               </h4>
               <p className="mt-0.5 text-[11px] text-zinc-500">
-                Fine-tune custom margins per tab (for example, 0px or 16px on Dashboard for maximum grid columns).
+                Fine-tune percentage margins per tab (for example, 0% or 2% on Dashboard for maximum grid columns).
               </p>
             </div>
             {Object.keys(tabGridMargins).length > 0 && (
@@ -1185,7 +1189,7 @@ export function UserAppearancePanel({
                         {tab.label}
                       </div>
                       <div className="mt-0.5 font-mono text-[10px] text-zinc-500">
-                        {hasOverride ? `Custom · ${effectiveTabPx}px` : `Inherit · ${gridMarginPx}px`}
+                        {hasOverride ? `Custom · ${effectiveTabPx}%` : `Inherit · ${gridMarginPx}%`}
                         {isDashTab && isAdmin ? ` · ${dashboardColsOnScreen} cols` : ''}
                       </div>
                     </div>
@@ -1237,10 +1241,10 @@ export function UserAppearancePanel({
                       <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-0.5">
                         <input
                           type="number"
-                          aria-label={`${tab.label} Side Margin Pixels`}
+                          aria-label={`${tab.label} Side Margin Percent`}
                           min={MIN_SIDE_MARGIN}
                           max={MAX_SIDE_MARGIN}
-                          step={4}
+                          step={1}
                           value={effectiveTabPx}
                           onChange={(e) =>
                             handleTabMarginChange(
@@ -1248,10 +1252,10 @@ export function UserAppearancePanel({
                               e.target.value === '' ? 0 : e.target.value
                             )
                           }
-                          className="w-12 bg-transparent text-right font-mono text-[11px] text-zinc-100 focus:outline-none"
+                          className="w-10 bg-transparent text-right font-mono text-[11px] text-zinc-100 focus:outline-none"
                         />
                         <span className="font-mono text-[10px] text-zinc-500">
-                          px
+                          %
                         </span>
                       </div>
                     </div>

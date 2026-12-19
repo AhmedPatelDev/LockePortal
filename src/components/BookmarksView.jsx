@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import PortalOverlay from '@/components/PortalOverlay';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import { getCardGridStyle } from '@/lib/layout';
 import { buildSearchUrl } from '@/lib/search';
@@ -487,6 +488,7 @@ export default function BookmarksView({
 
             {/* Add / Edit Bookmark Modal */}
             {modalOpen && (
+              <PortalOverlay>
               <div
                 className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 py-8 backdrop-blur-xs"
                 onMouseDown={(e) => {
@@ -606,6 +608,7 @@ export default function BookmarksView({
                   </form>
                 </div>
               </div>
+              </PortalOverlay>
             )}
           </div>
         );

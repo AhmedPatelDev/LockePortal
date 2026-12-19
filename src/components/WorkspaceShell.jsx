@@ -73,7 +73,7 @@ export default function WorkspaceShell({
   return (
     <div
       data-ui-scale={uiScale}
-      className="relative flex h-screen h-dvh flex-col overflow-hidden bg-transparent text-zinc-100"
+      className="lp-viewport-shell relative flex flex-col bg-transparent text-zinc-100"
     >
       <ParticleBackground
         enabled={preferences?.particles_enabled !== false}
@@ -86,7 +86,7 @@ export default function WorkspaceShell({
       <div
         data-grid-margin={gridMargin}
         style={getContainerMarginStyle(gridMargin)}
-        className={`relative z-10 mx-auto flex min-h-0 flex-1 flex-col pt-5 pb-4 sm:pt-6 sm:pb-6 ${getContainerWidthClass(gridMargin)}`}
+        className={`lp-workspace-viewport-pad relative z-10 mx-auto flex min-h-0 flex-1 flex-col pt-4 sm:pt-5 ${getContainerWidthClass(gridMargin)}`}
       >
         <div className="shrink-0">
           {/* Single-row 3-column utility bar: Time (Left) · Search (Center) · Weather (Right) */}
@@ -109,11 +109,13 @@ export default function WorkspaceShell({
           />
         </div>
 
-        <div className="relative mt-6 flex min-h-0 flex-1 flex-col">
-          {showCornerBrackets && <CornerFrameBrackets />}
-          <main className="lp-scroll lp-inner-scroll min-h-0 flex-1 overflow-y-auto overflow-x-clip pt-6 pb-16">
-            {children(preferences)}
-          </main>
+        <div className="mt-4 flex min-h-0 flex-1 flex-col">
+          <div className="relative flex min-h-0 max-h-full w-full flex-col">
+            {showCornerBrackets && <CornerFrameBrackets />}
+            <main className="lp-scroll lp-inner-scroll min-h-0 overflow-y-auto overflow-x-clip py-4 pb-8">
+              {children(preferences)}
+            </main>
+          </div>
         </div>
       </div>
 

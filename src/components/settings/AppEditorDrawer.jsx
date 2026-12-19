@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import PortalOverlay from '@/components/PortalOverlay';
 import { POPULAR_ICONS } from '@/lib/icons';
 
 export default function AppEditorDrawer({
@@ -56,6 +57,16 @@ export default function AppEditorDrawer({
   useEffect(() => {
     setDockerCursor(0);
   }, [dockerQuery, matchingContainers.length]);
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === 'Escape' && !showDockerDropdown) {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, showDockerDropdown]);
 
   function selectContainer(containerName) {
     setHealthCheckUrl(`docker://${containerName}`);
@@ -130,8 +141,14 @@ export default function AppEditorDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-2xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
+    <PortalOverlay>
+      <div
+        className="lp-modal-backdrop fixed inset-0 z-50 flex h-dvh w-screen justify-end bg-black/70 backdrop-blur-xs"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div className="lp-drawer-panel flex h-full w-full max-w-2xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <div>
             <h2 className="text-base font-semibold text-zinc-100">
@@ -527,5 +544,6 @@ export default function AppEditorDrawer({
         </form>
       </div>
     </div>
+    </PortalOverlay>
   );
 }

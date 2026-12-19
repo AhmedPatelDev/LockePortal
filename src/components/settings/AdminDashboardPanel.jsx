@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import PortalOverlay from '@/components/PortalOverlay';
 import AppIcon from '@/components/AppIcon';
 
 export default function AdminDashboardPanel({
@@ -36,6 +37,17 @@ export default function AdminDashboardPanel({
     (w) => w.type === 'service_integration'
   );
   const activeProvider = providers.find((p) => p.id === providerId) || providers[0];
+
+  useEffect(() => {
+    if (!showIntegrationForm) return;
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        setShowIntegrationForm(false);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showIntegrationForm]);
 
   async function refreshWidgets() {
     const res = await fetch('/api/admin/dashboard/widgets', {
@@ -503,8 +515,14 @@ export default function AdminDashboardPanel({
 
       {/* Add/Edit Integration Drawer */}
       {showIntegrationForm && activeProvider && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs">
-          <div className="flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
+        <PortalOverlay>
+          <div
+            className="lp-modal-backdrop fixed inset-0 z-50 flex h-dvh w-screen justify-end bg-black/70 backdrop-blur-xs"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setShowIntegrationForm(false);
+            }}
+          >
+            <div className="lp-drawer-panel flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
               <h3 className="text-base font-semibold text-zinc-100">
                 {editingWidget ? `Edit ${editingWidget.title}` : 'Add Service Widget'}
@@ -739,6 +757,7 @@ export default function AdminDashboardPanel({
             </form>
           </div>
         </div>
+        </PortalOverlay>
       )}
     </div>
   );

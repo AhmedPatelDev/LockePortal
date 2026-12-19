@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import PortalOverlay from '@/components/PortalOverlay';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -265,6 +266,7 @@ export default function WidgetModal({
   }
 
   return (
+    <PortalOverlay>
     <div className="lp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
       <div className="lp-modal-panel flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
         {/* Header */}
@@ -1602,5 +1604,6 @@ export default function WidgetModal({
         )}
       </div>
     </div>
+    </PortalOverlay>
   );
 }
