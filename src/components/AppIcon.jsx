@@ -32,6 +32,8 @@ export default function AppIcon({
   variant = 'framed',
   frameless = false,
   className = '',
+  badge = null,
+  badgeTitle = '',
 }) {
   const [failed, setFailed] = useState(false);
   const src = !failed ? resolveIconUrl(icon) : '';
@@ -61,8 +63,9 @@ export default function AppIcon({
     Math.round(px * (mode === 'framed' ? 0.32 : 0.36))
   );
 
+  let iconEl;
   if (mode === 'frameless') {
-    return (
+    iconEl = (
       <div
         style={{
           width: `${px}px`,
@@ -85,10 +88,8 @@ export default function AppIcon({
         )}
       </div>
     );
-  }
-
-  if (mode === 'soft') {
-    return (
+  } else if (mode === 'soft') {
+    iconEl = (
       <div
         style={{
           width: `${px}px`,
@@ -111,31 +112,50 @@ export default function AppIcon({
         )}
       </div>
     );
+  } else {
+    const radiusClass = size === 'sm' ? 'rounded-lg' : 'rounded-xl';
+
+    iconEl = (
+      <div
+        style={{
+          width: `${px}px`,
+          height: `${px}px`,
+          fontSize: `${initialsFontPx}px`,
+        }}
+        className={`flex shrink-0 items-center justify-center overflow-hidden border border-zinc-800 bg-zinc-950 font-semibold text-zinc-300 ${radiusClass} ${className}`}
+      >
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={name ? `${name} icon` : 'App icon'}
+            className="h-[62%] w-[62%] object-contain"
+            loading="lazy"
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <span className="font-mono tracking-tight">{initials}</span>
+        )}
+      </div>
+    );
   }
 
-  const radiusClass = size === 'sm' ? 'rounded-lg' : 'rounded-xl';
+  if (!badge) {
+    return iconEl;
+  }
 
   return (
-    <div
-      style={{
-        width: `${px}px`,
-        height: `${px}px`,
-        fontSize: `${initialsFontPx}px`,
-      }}
-      className={`flex shrink-0 items-center justify-center overflow-hidden border border-zinc-800 bg-zinc-950 font-semibold text-zinc-300 ${radiusClass} ${className}`}
-    >
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt={name ? `${name} icon` : 'App icon'}
-          className="h-[62%] w-[62%] object-contain"
-          loading="lazy"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span className="font-mono tracking-tight">{initials}</span>
-      )}
+    <div className="relative inline-flex shrink-0">
+      {iconEl}
+      <span
+        title={badgeTitle || undefined}
+        aria-label={badgeTitle || String(badge)}
+        className={`pointer-events-none absolute bottom-[-3px] left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-900/80 bg-amber-950/95 font-mono font-semibold leading-none tracking-wider text-amber-300 shadow-xs ${
+          px <= 28 ? 'px-1 py-[1px] text-[7px]' : 'px-1.5 py-[1.5px] text-[8px]'
+        }`}
+      >
+        {badge}
+      </span>
     </div>
   );
 }

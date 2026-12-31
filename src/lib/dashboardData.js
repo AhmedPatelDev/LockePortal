@@ -10,7 +10,7 @@ import {
   getHealthSummary,
 } from '@/lib/health';
 import { getRssSnapshotForUser, startRssPoller } from '@/lib/rss';
-import { resolveAppShortcutUrl } from '@/lib/localRedirect';
+import { isAppLocalOnly, resolveAppShortcutUrl } from '@/lib/localRedirect';
 import {
   getCachedSystemTelemetry,
   getSystemTelemetry,
@@ -49,6 +49,7 @@ function buildDashboardStaticContext(session) {
     icon: app.icon || '',
     section: app.section,
     category: app.category || 'General',
+    is_local_only: isAppLocalOnly(app),
     has_health_check: Boolean(
       app.enabled !== false &&
         app.health_check_enabled !== false &&

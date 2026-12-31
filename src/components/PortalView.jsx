@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
 import WorkspaceShell from '@/components/WorkspaceShell';
 import { getCardGridStyle } from '@/lib/layout';
+import { isAppLocalOnly } from '@/lib/localRedirect';
 import { buildSearchUrl } from '@/lib/search';
 
 export default function PortalView({
@@ -316,6 +317,8 @@ export default function PortalView({
                               size={iconSize}
                               scale={iconScale}
                               variant="soft"
+                              badge={isAppLocalOnly(app) ? 'local' : null}
+                              badgeTitle="Local only (Caddy not active)"
                             />
 
                             {cardSize === 'icon' ? (

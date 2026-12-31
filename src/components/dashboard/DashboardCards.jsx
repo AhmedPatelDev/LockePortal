@@ -15,6 +15,7 @@ import {
   formatUptime,
   resolveCustomMetricItem,
 } from '@/lib/dashboard';
+import { isAppLocalOnly } from '@/lib/localRedirect';
 
 function Sparkline({ samples = [], color = '#e4e4e7', heightClass = 'h-6' }) {
   const points =
@@ -881,6 +882,8 @@ export function PortalAppCardBody({
           name={app.name}
           size={minDim >= 2 && styleMode !== 'banner' ? 'md' : 'sm'}
           scale={iconScale}
+          badge={isAppLocalOnly(app) ? 'local' : null}
+          badgeTitle="Local only (Caddy not active)"
         />
         {health && (
           <span className="absolute -right-1 -top-1 rounded-full bg-zinc-950 p-0.5">
@@ -1014,6 +1017,8 @@ export function PortalGroupCardBody({
                 name={app.name}
                 size="sm"
                 scale={iconScale}
+                badge={isAppLocalOnly(app) ? 'local' : null}
+                badgeTitle="Local only (Caddy not active)"
               />
               {health && (
                 <span className="absolute -right-1 -top-1 rounded-full bg-zinc-950 p-0.5">

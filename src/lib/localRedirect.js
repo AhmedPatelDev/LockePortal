@@ -345,6 +345,23 @@ export function extractLocalIpFromCaddyConfig(caddyConfig) {
 }
 
 /**
+ * Return true when an app is local-only (no active Caddy route), whether from
+ * `redirect_locally` being enabled or Caddy being disabled / lacking a site block.
+ */
+export function isAppLocalOnly(app) {
+  if (!app) return false;
+  if (app.caddy_enabled !== undefined || app.caddy_config !== undefined) {
+    const hasActiveCaddy =
+      !(app.redirect_locally === true || app.redirect_locally === 1) &&
+      (app.caddy_enabled === true || app.caddy_enabled === 1) &&
+      typeof app.caddy_config === 'string' &&
+      app.caddy_config.trim().length > 0;
+    return !hasActiveCaddy;
+  }
+  return Boolean(app.is_local_only);
+}
+
+/**
  * Resolve the effective shortcut URL for an app: when `redirect_locally` is enabled
  * and `local_ip` is valid, return the normalized local URL; otherwise return `app.url`.
  */

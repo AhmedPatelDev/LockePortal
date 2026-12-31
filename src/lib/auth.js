@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminSecretConfigured } from '@/lib/db';
-import { resolveAppShortcutUrl } from '@/lib/localRedirect';
+import { isAppLocalOnly, resolveAppShortcutUrl } from '@/lib/localRedirect';
 import { getAdminVaultSession, getSession } from '@/lib/session';
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' };
@@ -102,7 +102,8 @@ export function canViewApp(app, session) {
  */
 export function sanitizeAppForUser(app, isAdmin) {
   const effectiveUrl = resolveAppShortcutUrl(app);
-  if (isAdmin) return { ...app, url: effectiveUrl };
+  const isLocalOnly = isAppLocalOnly(app);
+  if (isAdmin) return { ...app, url: effectiveUrl, is_local_only: isLocalOnly };
   return {
     id: app.id,
     name: app.name,
@@ -112,6 +113,7 @@ export function sanitizeAppForUser(app, isAdmin) {
     section: app.section,
     category: app.category,
     sort_order: app.sort_order,
+    is_local_only: isLocalOnly,
     has_health_check: Boolean(
       app.enabled !== false &&
         app.health_check_enabled !== false &&

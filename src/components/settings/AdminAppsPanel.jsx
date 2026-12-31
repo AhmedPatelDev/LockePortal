@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
-import { resolveAppShortcutUrl } from '@/lib/localRedirect';
+import { isAppLocalOnly, resolveAppShortcutUrl } from '@/lib/localRedirect';
 import AppEditorDrawer from './AppEditorDrawer';
 
 export default function AdminAppsPanel({ initialApps = [], initialHealth = {} }) {
@@ -227,7 +227,13 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-3">
-                        <AppIcon icon={app.icon} name={app.name} size="sm" />
+                        <AppIcon
+                          icon={app.icon}
+                          name={app.name}
+                          size="sm"
+                          badge={isAppLocalOnly(app) ? 'local' : null}
+                          badgeTitle="Local only (Caddy not active)"
+                        />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 font-medium text-zinc-100">
                             <span>{app.name}</span>
