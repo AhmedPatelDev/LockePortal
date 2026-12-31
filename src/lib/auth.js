@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminSecretConfigured } from '@/lib/db';
+import { resolveAppShortcutUrl } from '@/lib/localRedirect';
 import { getAdminVaultSession, getSession } from '@/lib/session';
 
 const NO_STORE_HEADERS = { 'cache-control': 'no-store' };
@@ -100,12 +101,13 @@ export function canViewApp(app, session) {
  * Strip admin-only infrastructure fields before returning app records to non-admin clients.
  */
 export function sanitizeAppForUser(app, isAdmin) {
-  if (isAdmin) return app;
+  const effectiveUrl = resolveAppShortcutUrl(app);
+  if (isAdmin) return { ...app, url: effectiveUrl };
   return {
     id: app.id,
     name: app.name,
     description: app.description,
-    url: app.url,
+    url: effectiveUrl,
     icon: app.icon,
     section: app.section,
     category: app.category,

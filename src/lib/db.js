@@ -156,6 +156,8 @@ export function getDb() {
       health_check_url TEXT DEFAULT '',
       health_check_enabled INTEGER NOT NULL DEFAULT 1,
       enabled INTEGER NOT NULL DEFAULT 1,
+      redirect_locally INTEGER NOT NULL DEFAULT 0,
+      local_ip TEXT NOT NULL DEFAULT '',
       caddy_enabled INTEGER NOT NULL DEFAULT 0,
       caddy_config TEXT NOT NULL DEFAULT '',
       created_at TEXT,
@@ -291,6 +293,14 @@ export function getDb() {
     db.exec(
       'ALTER TABLE apps ADD COLUMN health_check_enabled INTEGER NOT NULL DEFAULT 1;'
     );
+  }
+  if (!appCols.some((c) => c.name === 'redirect_locally')) {
+    db.exec(
+      'ALTER TABLE apps ADD COLUMN redirect_locally INTEGER NOT NULL DEFAULT 0;'
+    );
+  }
+  if (!appCols.some((c) => c.name === 'local_ip')) {
+    db.exec("ALTER TABLE apps ADD COLUMN local_ip TEXT NOT NULL DEFAULT '';");
   }
 
   // Idempotent migration for admin_dashboard_cards explicit 2D coordinates (`grid_x`, `grid_y`)
@@ -1105,6 +1115,9 @@ function formatAppRow(row) {
       row.enabled === undefined || row.enabled === null
         ? true
         : row.enabled === 1 || row.enabled === true,
+    redirect_locally:
+      row.redirect_locally === 1 || row.redirect_locally === true,
+    local_ip: row.local_ip || '',
     caddy_enabled: row.caddy_enabled === 1 || row.caddy_enabled === true,
     caddy_config: row.caddy_config || '',
     created_at: row.created_at || null,
@@ -1158,7 +1171,7 @@ export function listActiveCaddyApps() {
   const db = getDb();
   return db
     .prepare(
-      "SELECT * FROM apps WHERE enabled = 1 AND caddy_enabled = 1 AND TRIM(caddy_config) != '' ORDER BY sort_order ASC, id ASC"
+      "SELECT * FROM apps WHERE enabled = 1 AND redirect_locally = 0 AND caddy_enabled = 1 AND TRIM(caddy_config) != '' ORDER BY sort_order ASC, id ASC"
     )
     .all()
     .map(formatAppRow);
@@ -1181,14 +1194,18 @@ export function createApp(input = {}) {
     input.health_check_enabled === false || input.health_check_enabled === 0
       ? 0
       : 1;
+  const redirectLocally =
+    input.redirect_locally === true || input.redirect_locally === 1 ? 1 : 0;
+  const localIp = String(input.local_ip || '').trim();
+  const caddyEnabled = redirectLocally ? 0 : input.caddy_enabled ? 1 : 0;
 
   const info = db
     .prepare(
       `INSERT INTO apps (
         name, description, url, icon, section, category, sort_order,
         allowed_groups_json, health_check_url, health_check_enabled, enabled,
-        caddy_enabled, caddy_config, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        redirect_locally, local_ip, caddy_enabled, caddy_config, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       String(input.name || '').trim(),
@@ -1202,7 +1219,9 @@ export function createApp(input = {}) {
       String(input.health_check_url || '').trim(),
       healthCheckEnabled,
       enabled,
-      input.caddy_enabled ? 1 : 0,
+      redirectLocally,
+      localIp,
+      caddyEnabled,
       String(input.caddy_config || '').replace(/\r\n/g, '\n'),
       now,
       now
@@ -1214,6 +1233,20 @@ export function createApp(input = {}) {
 export function updateApp(id, patch = {}) {
   const existing = getAppById(id);
   if (!existing) return null;
+
+  const nextRedirectLocally =
+    patch.redirect_locally !== undefined
+      ? Boolean(patch.redirect_locally)
+      : existing.redirect_locally;
+  const nextLocalIp =
+    patch.local_ip !== undefined
+      ? String(patch.local_ip || '').trim()
+      : existing.local_ip;
+  const nextCaddyEnabled = nextRedirectLocally
+    ? false
+    : patch.caddy_enabled !== undefined
+      ? Boolean(patch.caddy_enabled)
+      : existing.caddy_enabled;
 
   const next = {
     name:
@@ -1252,10 +1285,9 @@ export function updateApp(id, patch = {}) {
         : existing.health_check_enabled,
     enabled:
       patch.enabled !== undefined ? Boolean(patch.enabled) : existing.enabled,
-    caddy_enabled:
-      patch.caddy_enabled !== undefined
-        ? Boolean(patch.caddy_enabled)
-        : existing.caddy_enabled,
+    redirect_locally: nextRedirectLocally,
+    local_ip: nextLocalIp,
+    caddy_enabled: nextCaddyEnabled,
     caddy_config:
       patch.caddy_config !== undefined
         ? String(patch.caddy_config).replace(/\r\n/g, '\n')
@@ -1268,8 +1300,8 @@ export function updateApp(id, patch = {}) {
     `UPDATE apps SET
       name = ?, description = ?, url = ?, icon = ?, section = ?, category = ?,
       sort_order = ?, allowed_groups_json = ?, health_check_url = ?,
-      health_check_enabled = ?, enabled = ?, caddy_enabled = ?, caddy_config = ?,
-      updated_at = ?
+      health_check_enabled = ?, enabled = ?, redirect_locally = ?, local_ip = ?,
+      caddy_enabled = ?, caddy_config = ?, updated_at = ?
      WHERE id = ?`
   ).run(
     next.name,
@@ -1283,6 +1315,8 @@ export function updateApp(id, patch = {}) {
     next.health_check_url,
     next.health_check_enabled ? 1 : 0,
     next.enabled ? 1 : 0,
+    next.redirect_locally ? 1 : 0,
+    next.local_ip,
     next.caddy_enabled ? 1 : 0,
     next.caddy_config,
     now,
@@ -1868,6 +1902,8 @@ export function exportBackupData() {
     health_check_url: app.health_check_url,
     health_check_enabled: app.health_check_enabled,
     enabled: app.enabled,
+    redirect_locally: app.redirect_locally,
+    local_ip: app.local_ip,
     caddy_enabled: app.caddy_enabled,
     caddy_config: app.caddy_config,
   }));
@@ -1929,14 +1965,18 @@ export function importBackupData(payload) {
       `INSERT INTO apps (
         name, description, url, icon, section, category, sort_order,
         allowed_groups_json, health_check_url, health_check_enabled, enabled,
-        caddy_enabled, caddy_config, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        redirect_locally, local_ip, caddy_enabled, caddy_config, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const now = new Date().toISOString();
     payload.apps.forEach((app, idx) => {
       if (!app || typeof app.name !== 'string' || typeof app.url !== 'string') {
         throw new Error(`Invalid app entry at index ${idx}.`);
       }
+      const redirectLocally =
+        app.redirect_locally === true || app.redirect_locally === 1 ? 1 : 0;
+      const localIp = String(app.local_ip || '').trim();
+      const caddyEnabled = redirectLocally ? 0 : app.caddy_enabled ? 1 : 0;
       insertApp.run(
         app.name.trim(),
         String(app.description || '').trim(),
@@ -1949,7 +1989,9 @@ export function importBackupData(payload) {
         String(app.health_check_url || '').trim(),
         app.health_check_enabled === false || app.health_check_enabled === 0 ? 0 : 1,
         app.enabled === false || app.enabled === 0 ? 0 : 1,
-        app.caddy_enabled ? 1 : 0,
+        redirectLocally,
+        localIp,
+        caddyEnabled,
         String(app.caddy_config || '').replace(/\r\n/g, '\n'),
         now,
         now

@@ -8,6 +8,7 @@ import {
   listApps,
 } from '@/lib/db';
 import { getAppHealthMap, triggerHealthPoll } from '@/lib/health';
+import { validateLocalIpInput } from '@/lib/localRedirect';
 
 function validateAppInput(body) {
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
@@ -21,6 +22,10 @@ function validateAppInput(body) {
     }
   } catch {
     return 'Target URL must be a valid URL.';
+  }
+  if (Boolean(body?.redirect_locally)) {
+    const localIpCheck = validateLocalIpInput(body?.local_ip);
+    if (!localIpCheck.ok) return localIpCheck.error;
   }
   return null;
 }
@@ -57,6 +62,7 @@ export async function POST(request) {
   if (
     caddySettings.enabled &&
     app.enabled &&
+    !app.redirect_locally &&
     app.caddy_enabled &&
     app.caddy_config.trim().length > 0
   ) {

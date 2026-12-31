@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
 import PortalOverlay from '@/components/PortalOverlay';
 import { POPULAR_ICONS } from '@/lib/icons';
+import {
+  extractLocalIpFromCaddyConfig,
+  validateLocalIpInput,
+} from '@/lib/localRedirect';
 
 export default function AppEditorDrawer({
   app,
@@ -33,6 +37,19 @@ export default function AppEditorDrawer({
   );
   const [caddyEnabled, setCaddyEnabled] = useState(Boolean(app?.caddy_enabled));
   const [caddyConfig, setCaddyConfig] = useState(app?.caddy_config || '');
+  const [redirectLocally, setRedirectLocally] = useState(
+    Boolean(app?.redirect_locally)
+  );
+  const [localIp, setLocalIp] = useState(app?.local_ip || '');
+  const [localIpAutoStatus, setLocalIpAutoStatus] = useState('');
+
+  const localIpValidation = useMemo(
+    () =>
+      redirectLocally
+        ? validateLocalIpInput(localIp)
+        : { ok: true, url: '', error: '' },
+    [redirectLocally, localIp]
+  );
 
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [showDockerDropdown, setShowDockerDropdown] = useState(false);
@@ -95,10 +112,53 @@ export default function AppEditorDrawer({
     }
   }
 
+  function handleRedirectLocallyChange(checked) {
+    setRedirectLocally(checked);
+    setError('');
+    if (checked) {
+      setCaddyEnabled(false);
+      const currentValid = localIp.trim() && validateLocalIpInput(localIp).ok;
+      if (!currentValid) {
+        const parsed = extractLocalIpFromCaddyConfig(caddyConfig);
+        if (parsed) {
+          setLocalIp(parsed);
+          setLocalIpAutoStatus('parsed');
+        } else {
+          setLocalIpAutoStatus('not_found');
+        }
+      } else {
+        setLocalIpAutoStatus('');
+      }
+    } else {
+      setLocalIpAutoStatus('');
+    }
+  }
+
+  function handleReparseFromCaddy() {
+    setError('');
+    const parsed = extractLocalIpFromCaddyConfig(caddyConfig);
+    if (parsed) {
+      setLocalIp(parsed);
+      setLocalIpAutoStatus('parsed');
+    } else {
+      setLocalIpAutoStatus('not_found');
+    }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
-    setSaving(true);
     setError('');
+
+    if (redirectLocally && !localIpValidation.ok) {
+      setError(
+        localIpAutoStatus === 'not_found' && !localIp.trim()
+          ? 'Could not parse a local IP from the Caddy block. Enter a valid local IP address (e.g. 10.0.0.4:8096) to continue.'
+          : localIpValidation.error
+      );
+      return;
+    }
+
+    setSaving(true);
 
     const payload = {
       name,
@@ -111,7 +171,9 @@ export default function AppEditorDrawer({
       enabled,
       health_check_url: healthCheckUrl,
       health_check_enabled: healthCheckEnabled,
-      caddy_enabled: caddyEnabled,
+      redirect_locally: redirectLocally,
+      local_ip: localIp.trim(),
+      caddy_enabled: redirectLocally ? false : caddyEnabled,
       caddy_config: caddyConfig,
     };
 
@@ -385,6 +447,94 @@ export default function AppEditorDrawer({
               />
             </div>
 
+            <div className="space-y-3 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3.5">
+              <label
+                htmlFor="redirect-locally"
+                className="flex cursor-pointer items-start gap-2.5"
+              >
+                <input
+                  id="redirect-locally"
+                  type="checkbox"
+                  checked={redirectLocally}
+                  onChange={(e) =>
+                    handleRedirectLocallyChange(e.target.checked)
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-zinc-700 bg-zinc-950 accent-amber-500"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-medium text-zinc-200">
+                    Redirect locally
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-zinc-500">
+                    Turns off the Caddy block for this app and redirects the
+                    portal shortcut to the local IP instead.
+                  </span>
+                </span>
+              </label>
+
+              {redirectLocally && (
+                <div className="space-y-1.5 border-t border-zinc-800/80 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="local-ip-input"
+                      className="block text-xs font-medium text-zinc-300"
+                    >
+                      Local IP <span className="text-red-400">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleReparseFromCaddy}
+                      className="cursor-pointer font-mono text-[11px] text-sky-400 hover:text-sky-300"
+                    >
+                      Parse from Caddy
+                    </button>
+                  </div>
+                  <input
+                    id="local-ip-input"
+                    type="text"
+                    required={redirectLocally}
+                    value={localIp}
+                    onChange={(e) => {
+                      setLocalIp(e.target.value);
+                      if (localIpAutoStatus) setLocalIpAutoStatus('');
+                    }}
+                    placeholder="http://10.0.0.4:8096 or 10.0.0.4:8096"
+                    className={`w-full rounded-xl border bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none ${
+                      !localIpValidation.ok
+                        ? 'border-red-700/80 focus:border-red-500'
+                        : 'border-zinc-800 focus:border-zinc-600'
+                    }`}
+                  />
+                  {!localIpValidation.ok ? (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-red-900/70 bg-red-950/40 px-3 py-2 text-[11px] text-red-200"
+                    >
+                      {localIpAutoStatus === 'not_found' && !localIp.trim()
+                        ? 'Could not parse a local IP from the Caddy block. Enter a valid local IP address (e.g. 10.0.0.4:8096) to continue.'
+                        : localIpValidation.error}
+                    </div>
+                  ) : localIpAutoStatus === 'parsed' ? (
+                    <p className="text-[11px] text-emerald-400">
+                      Parsed from Caddy block — portal shortcut will open{' '}
+                      <code className="font-mono text-emerald-300">
+                        {localIpValidation.url}
+                      </code>
+                      .
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-zinc-400">
+                      Portal shortcut will open{' '}
+                      <code className="font-mono text-zinc-200">
+                        {localIpValidation.url}
+                      </code>
+                      . Caddy block will be turned off.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="relative">
               <div className="flex items-center justify-between gap-2">
                 <label className="block text-xs font-medium text-zinc-300">
@@ -476,23 +626,31 @@ export default function AppEditorDrawer({
                   3. Caddy Reverse Proxy
                 </h3>
                 <p className="mt-0.5 text-xs text-zinc-500">
-                  Compiled directly into the single managed Caddyfile when Caddy integration is enabled.
+                  {redirectLocally
+                    ? 'Turned off while "Redirect locally" is enabled (saved block is preserved).'
+                    : 'Compiled directly into the single managed Caddyfile when Caddy integration is enabled.'}
                 </p>
               </div>
               <button
                 type="button"
                 role="switch"
-                aria-checked={caddyEnabled}
-                onClick={() => setCaddyEnabled((prev) => !prev)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border transition ${
-                  caddyEnabled
-                    ? 'border-emerald-500/60 bg-emerald-600'
-                    : 'border-zinc-700 bg-zinc-800'
+                aria-label="Enable Caddy Reverse Proxy"
+                aria-checked={redirectLocally ? false : caddyEnabled}
+                disabled={redirectLocally}
+                onClick={() => {
+                  if (!redirectLocally) setCaddyEnabled((prev) => !prev);
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  !redirectLocally && caddyEnabled
+                    ? 'cursor-pointer border-emerald-500/60 bg-emerald-600'
+                    : 'cursor-pointer border-zinc-700 bg-zinc-800'
                 }`}
               >
                 <span
                   className={`inline-block h-5 w-5 transform rounded-full bg-white transition ${
-                    caddyEnabled ? 'translate-x-5' : 'translate-x-0'
+                    !redirectLocally && caddyEnabled
+                      ? 'translate-x-5'
+                      : 'translate-x-0'
                   }`}
                 />
               </button>
@@ -535,8 +693,8 @@ export default function AppEditorDrawer({
             </button>
             <button
               type="submit"
-              disabled={saving}
-              className="cursor-pointer rounded-xl bg-zinc-100 px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-60"
+              disabled={saving || (redirectLocally && !localIpValidation.ok)}
+              className="cursor-pointer rounded-xl bg-zinc-100 px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create App'}
             </button>

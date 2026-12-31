@@ -10,6 +10,7 @@ import {
   getHealthSummary,
 } from '@/lib/health';
 import { getRssSnapshotForUser, startRssPoller } from '@/lib/rss';
+import { resolveAppShortcutUrl } from '@/lib/localRedirect';
 import {
   getCachedSystemTelemetry,
   getSystemTelemetry,
@@ -44,7 +45,7 @@ function buildDashboardStaticContext(session) {
     id: app.id,
     name: app.name,
     description: app.description || '',
-    url: app.url,
+    url: resolveAppShortcutUrl(app),
     icon: app.icon || '',
     section: app.section,
     category: app.category || 'General',
@@ -79,7 +80,7 @@ function buildDashboardStaticContext(session) {
       icon: provider?.icon || `di:${w.provider}`,
       linked_app_id: linkedAppId,
       linked_app_name: linkedApp?.name || '',
-      linked_app_url: linkedApp?.url || '',
+      linked_app_url: linkedApp ? resolveAppShortcutUrl(linkedApp) : '',
       metrics: provider
         ? provider.metrics.map((m) => ({ key: m.key, label: m.label }))
         : [],

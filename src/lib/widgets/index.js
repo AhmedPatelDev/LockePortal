@@ -1,5 +1,6 @@
 import { decryptJson, encryptJson } from '@/lib/crypto';
 import { getDashboardWidgetById } from '@/lib/db';
+import { resolveAppShortcutUrl } from '@/lib/localRedirect';
 import definitions from './definitions.js';
 import { WidgetError, normalizeBaseUrl } from './http.js';
 
@@ -141,7 +142,7 @@ export function redactWidgetForAdmin(widgetRow, appsById = null) {
     url: widgetRow.url,
     has_credentials: Boolean(widgetRow.encrypted_credentials),
     linked_app_id: linkedAppId,
-    linked_app_url: linkedApp?.url || '',
+    linked_app_url: linkedApp ? resolveAppShortcutUrl(linkedApp) : '',
     linked_app_name: linkedApp?.name || '',
     config: {
       ...(widgetRow.config || {}),

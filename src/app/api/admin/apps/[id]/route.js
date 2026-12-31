@@ -8,6 +8,7 @@ import {
   updateApp,
 } from '@/lib/db';
 import { triggerHealthPoll } from '@/lib/health';
+import { validateLocalIpInput } from '@/lib/localRedirect';
 
 export async function GET(_request, { params }) {
   const { response } = await requireAdminVault();
@@ -59,16 +60,33 @@ export async function PATCH(request, { params }) {
     }
   }
 
+  const nextRedirectLocally =
+    body.redirect_locally !== undefined
+      ? Boolean(body.redirect_locally)
+      : existing.redirect_locally;
+  const nextLocalIp =
+    body.local_ip !== undefined
+      ? String(body.local_ip || '').trim()
+      : existing.local_ip;
+  if (nextRedirectLocally) {
+    const localIpCheck = validateLocalIpInput(nextLocalIp);
+    if (!localIpCheck.ok) {
+      return NextResponse.json({ error: localIpCheck.error }, { status: 400 });
+    }
+  }
+
   const updated = updateApp(id, body);
   let caddyResult = null;
 
   const caddySettings = getCaddySettings();
   const hadRoute =
     existing.enabled &&
+    !existing.redirect_locally &&
     existing.caddy_enabled &&
     existing.caddy_config.trim().length > 0;
   const hasRoute =
     updated.enabled &&
+    !updated.redirect_locally &&
     updated.caddy_enabled &&
     updated.caddy_config.trim().length > 0;
 
@@ -105,6 +123,7 @@ export async function DELETE(_request, { params }) {
   if (
     caddySettings.enabled &&
     deleted.enabled &&
+    !deleted.redirect_locally &&
     deleted.caddy_enabled &&
     deleted.caddy_config.trim().length > 0
   ) {

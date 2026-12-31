@@ -75,6 +75,8 @@ export function compileCaddyfile(baseCaddyfile = '', activeApps = []) {
       (app) =>
         app?.enabled !== false &&
         app?.enabled !== 0 &&
+        app?.redirect_locally !== true &&
+        app?.redirect_locally !== 1 &&
         (app?.caddy_enabled === true || app?.caddy_enabled === 1) &&
         typeof app?.caddy_config === 'string' &&
         app.caddy_config.trim().length > 0

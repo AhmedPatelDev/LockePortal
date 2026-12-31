@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import AppIcon from '@/components/AppIcon';
+import { resolveAppShortcutUrl } from '@/lib/localRedirect';
 import AppEditorDrawer from './AppEditorDrawer';
 
 export default function AdminAppsPanel({ initialApps = [], initialHealth = {} }) {
@@ -88,7 +89,8 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
       return (
         app.name.toLowerCase().includes(q) ||
         (app.category || '').toLowerCase().includes(q) ||
-        (app.url || '').toLowerCase().includes(q)
+        (app.url || '').toLowerCase().includes(q) ||
+        (app.local_ip || '').toLowerCase().includes(q)
       );
     });
   }, [apps, search, sectionFilter]);
@@ -250,7 +252,21 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                       {app.category}
                     </td>
                     <td className="max-w-[200px] truncate px-3 py-2.5 font-mono text-xs text-zinc-400 xl:max-w-xs 2xl:max-w-md">
-                      {app.url}
+                      {app.redirect_locally && app.local_ip ? (
+                        <span
+                          title={`Local: ${resolveAppShortcutUrl(app)} (Public: ${app.url})`}
+                          className="inline-flex max-w-full items-center gap-1.5"
+                        >
+                          <span className="shrink-0 rounded border border-amber-900/70 bg-amber-950/50 px-1 py-0.5 font-mono text-[10px] text-amber-300">
+                            Local
+                          </span>
+                          <span className="truncate text-amber-200/90">
+                            {resolveAppShortcutUrl(app)}
+                          </span>
+                        </span>
+                      ) : (
+                        app.url
+                      )}
                     </td>
                     <td
                       className="whitespace-nowrap px-3 py-2.5"
@@ -317,7 +333,11 @@ export default function AdminAppsPanel({ initialApps = [], initialHealth = {} })
                       )}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
-                      {!hasCaddy ? (
+                      {app.redirect_locally ? (
+                        <span className="rounded-md border border-amber-900/70 bg-amber-950/50 px-2 py-0.5 font-mono text-[11px] text-amber-300">
+                          Local
+                        </span>
+                      ) : !hasCaddy ? (
                         <span className="font-mono text-[11px] text-zinc-600">
                           Off
                         </span>
